@@ -721,17 +721,15 @@ fn lock(
     let prompt = ai_prompt(cfg, questions);
     let ids: Vec<String> = questions.iter().map(|q| q.id.clone()).collect();
     for slot in cfg.slots.iter().filter(|_| !ids.is_empty()) {
-        let successor = state.successor(slot, &format!("weekly-{}", chosen.period));
-        let answer = llm_panel::ask(
-            root,
-            &chosen.lock_id,
+        let question = llm_panel::Question {
+            week: &chosen.lock_id,
             slot,
-            successor,
-            &prompt,
-            &ids,
-            sources.runner,
-        );
-        match answer {
+            successor: state.successor(slot, &format!("weekly-{}", chosen.period)),
+            prompt: &prompt,
+            ids: &ids,
+            retry: urgent.then_some(llm_panel::RETRY_PAUSE),
+        };
+        match llm_panel::ask(root, &question, sources.runner) {
             Ok(Some(a)) => {
                 let answered = Answered {
                     model: a.model,

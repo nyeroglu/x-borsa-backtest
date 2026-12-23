@@ -41,7 +41,7 @@ Haftada 87, yılda 4.524 tahmin hücresi vardır. `llm_median`, zamanında kanı
 
 ### AI modelleri
 
-- Haftada model başına en fazla üç deneme yapılır; ilk geçerli yanıt bağlayıcıdır. Model hiç yanıt vermezse kalan denemeler aynı pazarın sonraki çalışmasına bırakılır.
+- Haftada model başına en fazla üç deneme yapılır; ilk geçerli yanıt bağlayıcıdır. Model hiç yanıt vermezse kalan denemeler aynı pazarın sonraki çalışmasına bırakılır. Günün son çalışmasında denemeler birer dakika arayla art arda yapılır.
 - Girdi bütün modellerde aynıdır: varlık adları, tarihler, son 61 kapanış, `p0`. Modellerin araç veya internet erişimi yoktur. Genel dünya bilgilerini kullanabilirler.
 - Çağrıyı yapan `omp` programı isteme günün tarihini, işletim sistemini, geçici klasör yolunu ve kısa bir genel notu ekler.
 - Kaldırılan modelin yerine sağlayıcının resmî belgesindeki halefi, `model_change` olayından sonraki ilk haftada geçer. Halefin adı ve komutu bu olayda yazılıdır; komutta yalnız model değişir.

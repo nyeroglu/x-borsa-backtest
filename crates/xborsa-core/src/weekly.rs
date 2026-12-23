@@ -4,6 +4,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use anyhow::{Context, Result, bail, ensure};
@@ -865,7 +866,8 @@ pub fn forecast(ledger: &Ledger, src: &Sources, now: Timestamp) -> Result<Vec<St
                     problems.push(format!("{slot_name}: son ana 2 dakikadan az kaldı"));
                     continue;
                 }
-                if let Err(e) = llm(ledger, &cfg, slot_name, &inputs, &trained, run) {
+                let retry = last_run.then_some(llm_panel::RETRY_PAUSE);
+                if let Err(e) = llm(ledger, &cfg, slot_name, &inputs, &trained, run, retry) {
                     problems.push(format!("{slot_name}: {e:#}"));
                 }
             }
@@ -952,6 +954,7 @@ fn llm(
     inputs: &[(&Slot, Input)],
     models: &Models,
     run: &LlmRunner<'_>,
+    retry: Option<Duration>,
 ) -> Result<()> {
     let root = &ledger.root;
     let state = ledger.state()?;
@@ -989,8 +992,15 @@ fn llm(
         })
         .collect();
     let prompt = llm_panel::lock_prompt(root, week, &llm_panel::prompt(week, &assets))?;
-    let successor = state.successor(who, &ids[0]);
-    let answer = llm_panel::ask(root, week, who, successor, &prompt, &ids, run)?;
+    let question = llm_panel::Question {
+        week,
+        slot: who,
+        successor: state.successor(who, &ids[0]),
+        prompt: &prompt,
+        ids: &ids,
+        retry,
+    };
+    let answer = llm_panel::ask(root, &question, run)?;
     let answer = answer.context("üç denemede geçerli yanıt alınamadı")?;
     let registered = state.model_for(who, &ids[0]).context("kayıtlı model yok")?;
     ensure!(

@@ -166,18 +166,33 @@ struct Attempt {
 /// Komut, istem ve süre sınırı → ham çıktı.
 pub type Runner<'a> = dyn Fn(&[String], &str, Duration) -> Result<Vec<u8>> + 'a;
 
+/// Yanıtsız denemeden sonra aynı çalışmada yeniden denemeden önceki bekleme.
+pub const RETRY_PAUSE: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Copy)]
+pub struct Question<'a> {
+    pub week: &'a str,
+    pub slot: &'a str,
+    /// `model_change` ile gelen halef model.
+    pub successor: Option<&'a Slot>,
+    pub prompt: &'a str,
+    pub ids: &'a [String],
+    /// Yanıt hiç gelmediğinde: `None` ise kalan denemeler sonraki çalışmaya saklanır,
+    /// değilse bu kadar beklenip yeniden denenir (sonraki çalışma yoktur).
+    pub retry: Option<Duration>,
+}
+
 /// İlk geçerli yanıt bağlayıcıdır; hafta ve yuva başına en fazla üç deneme yapılır.
-/// Yanıt hiç gelmediyse kalan denemeler sonraki çalışmaya saklanır ve hata döner.
-/// `Ok(None)`: üç deneme de bitti. `successor`, `model_change` ile gelen halef modeldir.
-pub fn ask(
-    root: &Path,
-    week: &str,
-    slot: &str,
-    successor: Option<&Slot>,
-    prompt: &str,
-    ids: &[String],
-    runner: &Runner<'_>,
-) -> Result<Option<Answer>> {
+/// `Ok(None)`: üç deneme de bitti.
+pub fn ask(root: &Path, question: &Question<'_>, runner: &Runner<'_>) -> Result<Option<Answer>> {
+    let &Question {
+        week,
+        slot,
+        successor,
+        prompt,
+        ids,
+        retry,
+    } = question;
     let config = config(root)?;
     let cfg = match successor {
         Some(s) => s.clone(),
@@ -244,10 +259,12 @@ pub fn ask(
             }));
         }
         if unanswered && n < ATTEMPTS {
-            bail!(
-                "{n}. deneme yanıtsız: {}",
-                attempt.error.unwrap_or_default()
-            );
+            let error = attempt.error.unwrap_or_default();
+            let Some(pause) = retry else {
+                bail!("{n}. deneme yanıtsız: {error}");
+            };
+            eprintln!("UYARI {slot}: {n}. deneme yanıtsız: {error}");
+            thread::sleep(pause);
         }
     }
     Ok(None)
@@ -449,6 +466,17 @@ mod tests {
         Ok(events("claude-opus-5-6", "stop", text).into_bytes())
     }
 
+    fn question(ids: &[String]) -> Question<'_> {
+        Question {
+            week: WEEK,
+            slot: "llm_claude",
+            successor: None,
+            prompt: "istem",
+            ids,
+            retry: None,
+        }
+    }
+
     /// Sırayla verilen yanıtlarla sorar; sonuç ve yapılan çağrı sayısı.
     fn ask_with(root: &Path, replies: &[&str]) -> (Option<Answer>, usize) {
         let calls = Cell::new(0);
@@ -457,7 +485,7 @@ mod tests {
             calls.set(n + 1);
             ok(replies[n])
         };
-        let answer = ask(root, WEEK, "llm_claude", None, "istem", &ids(), &runner);
+        let answer = ask(root, &question(&ids()), &runner);
         (answer.unwrap(), calls.get())
     }
 
@@ -504,15 +532,13 @@ mod tests {
         let root = root();
         assert_eq!(ask_with(root.path(), &["", "{", "{}"]), (None, 3));
         assert_eq!(ask_with(root.path(), &[]), (None, 0));
-        let other = ask(
-            root.path(),
-            "2027-W02",
-            "llm_claude",
-            None,
-            "x",
-            &ids(),
-            &|_, _, _| ok(GOOD),
-        );
+        let ids = ids();
+        let next_week = Question {
+            week: "2027-W02",
+            prompt: "x",
+            ..question(&ids)
+        };
+        let other = ask(root.path(), &next_week, &|_, _, _| ok(GOOD));
         assert!(other.unwrap().is_some());
     }
 
@@ -521,15 +547,9 @@ mod tests {
         let root = root();
         let crash = || {
             panic::catch_unwind(|| {
-                ask(
-                    root.path(),
-                    WEEK,
-                    "llm_claude",
-                    None,
-                    "istem",
-                    &ids(),
-                    &|_, _, _| panic!("süreç öldü"),
-                )
+                ask(root.path(), &question(&ids()), &|_, _, _| {
+                    panic!("süreç öldü")
+                })
             })
         };
         assert!(crash().is_err());
@@ -543,15 +563,7 @@ mod tests {
         let root = root();
         let run = || {
             let quota = |_: &[String], _: &str, _: Duration| bail!("kota doldu");
-            ask(
-                root.path(),
-                WEEK,
-                "llm_claude",
-                None,
-                "istem",
-                &ids(),
-                &quota,
-            )
+            ask(root.path(), &question(&ids()), &quota)
         };
         assert!(run().is_err());
         assert!(run().is_err());
@@ -563,6 +575,23 @@ mod tests {
     }
 
     #[test]
+    fn last_run_retries_an_outage() {
+        let root = root();
+        let ids = ids();
+        let last = Question {
+            retry: Some(Duration::ZERO),
+            ..question(&ids)
+        };
+        let calls = Cell::new(0);
+        let answer = ask(root.path(), &last, &|_, _, _| {
+            calls.set(calls.get() + 1);
+            ensure!(calls.get() == 3, "503");
+            ok(GOOD)
+        });
+        assert_eq!(answer.unwrap().unwrap().attempts.len(), 3);
+    }
+
+    #[test]
     fn successor_runs_the_same_command_with_its_own_model() {
         let root = root();
         let next = Slot::successor(root.path(), "llm_claude", "anthropic", "claude-6").unwrap();
@@ -570,15 +599,12 @@ mod tests {
             assert!(argv.contains(&"anthropic/claude-6".to_owned()));
             Ok(events("claude-6", "stop", GOOD).into_bytes())
         };
-        let answer = ask(
-            root.path(),
-            WEEK,
-            "llm_claude",
-            Some(&next),
-            "istem",
-            &ids(),
-            &run,
-        );
+        let ids = ids();
+        let changed = Question {
+            successor: Some(&next),
+            ..question(&ids)
+        };
+        let answer = ask(root.path(), &changed, &run);
         assert_eq!(answer.unwrap().unwrap().model, "claude-6");
     }
 
@@ -586,15 +612,12 @@ mod tests {
     fn a_different_prompt_in_the_same_week_is_an_error() {
         let root = root();
         ask_with(root.path(), &[GOOD]);
-        let other = ask(
-            root.path(),
-            WEEK,
-            "llm_claude",
-            None,
-            "başka",
-            &ids(),
-            &|_, _, _| ok(GOOD),
-        );
+        let ids = ids();
+        let changed = Question {
+            prompt: "başka",
+            ..question(&ids)
+        };
+        let other = ask(root.path(), &changed, &|_, _, _| ok(GOOD));
         assert!(other.is_err());
     }
 

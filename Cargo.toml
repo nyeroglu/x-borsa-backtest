@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/xborsa-core", "crates/xborsa-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/nyeroglu/x-borsa-backtest"
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+csv = "1.4.0"
+hex = "0.4.3"
+jiff = { version = "1.1.1", features = ["serde"] }
+p256 = { version = "0.14.0", features = ["ecdsa", "pem"] }
+reqwest = { version = "0.13.5", features = ["blocking", "json"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+sha2 = "0.11.3"
+tempfile = "3.27.0"

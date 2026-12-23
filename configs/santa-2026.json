@@ -1,0 +1,27 @@
+{
+  "series": "santa-2026",
+  "forecaster": "history_rate",
+  "deadline": "2026-12-24T14:00:00Z",
+  "settle_after": "2027-01-07T09:00:00Z",
+  "settle_due": "2027-01-19T00:00:00Z",
+  "p0": 0.5,
+  "december_sessions": 5,
+  "january_sessions": 2,
+  "history_file": "configs/santa-2026-history.csv",
+  "markets": [
+    {
+      "forecast_id": "santa-2026-US",
+      "asset": "SP500",
+      "first_season": 1947,
+      "last_season": 2025,
+      "holidays": ["2026-12-25", "2027-01-01"]
+    },
+    {
+      "forecast_id": "santa-2026-TR",
+      "asset": "BIST100",
+      "first_season": 1997,
+      "last_season": 2025,
+      "holidays": ["2027-01-01"]
+    }
+  ]
+}

@@ -721,7 +721,16 @@ fn lock(
     let prompt = ai_prompt(cfg, questions);
     let ids: Vec<String> = questions.iter().map(|q| q.id.clone()).collect();
     for slot in cfg.slots.iter().filter(|_| !ids.is_empty()) {
-        let answer = llm_panel::ask(root, &chosen.lock_id, slot, &prompt, &ids, sources.runner);
+        let successor = state.successor(slot, &format!("weekly-{}", chosen.period));
+        let answer = llm_panel::ask(
+            root,
+            &chosen.lock_id,
+            slot,
+            successor,
+            &prompt,
+            &ids,
+            sources.runner,
+        );
         match answer {
             Ok(Some(a)) => {
                 let answered = Answered {
@@ -1499,16 +1508,20 @@ mod tests {
             "content": {"parts": [{"text": claims.to_string()}]}}]})
     }
 
-    /// Üçüncü modeli kapalı AI paneli; iki model yeterlidir.
+    /// Üçüncü modeli hep geçersiz yanıt veren AI paneli; iki model yeterlidir.
     fn panel(argv: &[String], prompt: &str) -> Result<Vec<u8>> {
         let i = argv.iter().position(|a| a == "--model").unwrap();
         let (provider, model) = argv[i + 1].split_once('/').unwrap();
-        ensure!(provider != "google", "kapalı");
         let ids = prompt.matches("\nid: ").count();
         let p: Map<String, Value> = (1..=ids).map(|i| (format!("q{i}"), json!(0.7))).collect();
+        let text = if provider == "google" {
+            "bilmiyorum".to_owned()
+        } else {
+            json!(p).to_string()
+        };
         let event = json!({"type": "message_end", "message": {"role": "assistant",
             "provider": provider, "model": model, "stopReason": "stop",
-            "content": [{"type": "text", "text": json!(p).to_string()}]}});
+            "content": [{"type": "text", "text": text}]}});
         Ok(event.to_string().into_bytes())
     }
 

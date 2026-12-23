@@ -13,8 +13,8 @@ use serde_json::Value;
 
 use crate::{
     experts,
-    ledger::{CellState, Event, State, event_dirs, list_of, sha256_hex, str_of, time_of},
-    prices, rekor, santa, settle, source, tsa, weekly,
+    ledger::{CellState, Event, State, event_dirs, list_of, sha256_hex, str_of},
+    rekor, santa, settle, source, tsa, weekly,
 };
 
 pub struct Evidence {
@@ -216,7 +216,10 @@ fn replay(
         state.apply(&ev).with_context(|| name.clone())?;
         let key = &state.keys[str_of(&ev.body, "key_id")?];
         let proof = evidence(&dir, &ev, key, &trust).with_context(|| name.clone())?;
-        for check in [weekly::audit(root, state, &ev), settle::audit(state, &ev)] {
+        for check in [
+            weekly::audit(root, state, &ev),
+            settle::audit(root, state, &ev, proof.stamped),
+        ] {
             if let Err(e) = check {
                 report.math.push(format!("{name}: {e:#}"));
             }
@@ -228,7 +231,9 @@ fn replay(
                 report.math.push(format!("{name}: {e:#}"));
             }
         }
-        check_stamp(state, &ev, &proof).with_context(|| name.clone())?;
+        state
+            .check_stamp(&ev, proof.stamped)
+            .with_context(|| name.clone())?;
         if ev.kind == "registration" {
             check_files(root, ev.payload()).with_context(|| name.clone())?;
         }
@@ -241,19 +246,7 @@ fn replay(
             proof.stamped
         ));
         for (id, who) in ev.cells()? {
-            let deadline = state.targets[&id].deadline;
-            if ev.kind == "missed" {
-                ensure!(
-                    proof.stamped >= deadline,
-                    "{name}: {id} son andan önce `missed`"
-                );
-                continue;
-            }
-            ensure!(
-                proof.stamped < deadline,
-                "{name}: {id} son andan sonra damgalanmış"
-            );
-            if !proof.timely(deadline) {
+            if ev.kind == "forecast" && !proof.timely(state.targets[&id].deadline) {
                 report.unproven += 1;
                 report
                     .notes
@@ -262,35 +255,6 @@ fn replay(
         }
         proofs.insert(ev.seq, proof);
         events.push(ev);
-    }
-    Ok(())
-}
-
-/// Sonuç, bitiş kapanışından önce damgalanmış olamaz; düzeltme veri kilidini
-/// `created_at` alanını geriye yazarak aşamaz.
-fn check_stamp(state: &State, ev: &Event, proof: &Evidence) -> Result<()> {
-    let correction = ev.kind == "correction";
-    if !correction && ev.kind != "settlement" {
-        return Ok(());
-    }
-    for item in list_of(ev.payload(), "items")? {
-        let id = str_of(item, "forecast_id")?;
-        let target = &state.targets[id];
-        let end = match item["end"]["date"].as_str() {
-            Some(day) => day.parse()?,
-            None => target.end_session,
-        };
-        ensure!(
-            prices::finalized(end, &target.asset, proof.stamped)?,
-            "{id}: sonuç kapanıştan önce damgalanmış"
-        );
-        if correction {
-            let lock = state.data_lock(&target.series).context("hedefsiz seri")?;
-            ensure!(
-                time_of(&ev.body, "created_at")? >= lock || proof.stamped < lock,
-                "{id}: düzeltme veri kilidinden sonra damgalanmış"
-            );
-        }
     }
     Ok(())
 }

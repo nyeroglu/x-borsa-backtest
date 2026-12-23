@@ -15,7 +15,7 @@ pub const INDEX_X: [&str; 7] = [
 pub const COMMODITY: [&str; 4] = ["ret5_z", "ret20_z", "ret60_z", "log_vol20"];
 /// En uzun özellik 60 seanslık getiridir.
 pub const CLOSES: usize = 61;
-const HISTORY_WEEKS: i64 = 26;
+pub const HISTORY_WEEKS: i64 = 26;
 
 /// Son 61 kapanıştan `[ret5, ret20, ret60, vol20]`; geçersiz girdide `None`.
 pub fn price(closes: &[f64]) -> Option<[f64; 4]> {

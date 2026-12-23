@@ -23,7 +23,7 @@ use p256::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{experts::Book, rekor, tsa, verify::evidence};
+use crate::{experts::Book, llm_panel::Slot, prices, rekor, tsa, verify::evidence};
 
 pub const SCHEMA: u64 = 1;
 const ZERO: &str = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -163,6 +163,8 @@ struct ModelChange {
     slot: String,
     model: String,
     effective: String,
+    /// Halefin çalıştırma ayarı; kayıttaki ilk model için boştur.
+    run: Option<Slot>,
 }
 
 /// Olaylar sırayla uygulanarak oluşur; ekleme ve doğrulama aynı kuralları kullanır.
@@ -308,6 +310,7 @@ impl State {
                     slot: slot.clone(),
                     model: model.as_str().context("model adı metin değil")?.to_owned(),
                     effective: String::new(),
+                    run: None,
                 });
             }
         }
@@ -358,11 +361,19 @@ impl State {
     }
 
     /// Hafta kimlikleri metin sırasıyla zaman sırasındadır (`weekly-2027-W01-GC`).
-    pub fn model_for(&self, slot: &str, forecast_id: &str) -> Option<&str> {
+    fn in_force(&self, slot: &str, forecast_id: &str) -> Option<&ModelChange> {
         self.models
             .iter()
             .rfind(|m| m.slot == slot && m.effective.as_str() <= forecast_id)
-            .map(|m| m.model.as_str())
+    }
+
+    pub fn model_for(&self, slot: &str, forecast_id: &str) -> Option<&str> {
+        self.in_force(slot, forecast_id).map(|m| m.model.as_str())
+    }
+
+    /// `model_change` ile gelen çalıştırma ayarı; değişiklik yoksa `None`.
+    pub fn successor(&self, slot: &str, forecast_id: &str) -> Option<&Slot> {
+        self.in_force(slot, forecast_id)?.run.as_ref()
     }
 
     fn change_model(&mut self, payload: &Value) -> Result<()> {
@@ -377,10 +388,12 @@ impl State {
             .keys()
             .any(|(id, who)| who == slot && id.as_str() >= effective);
         ensure!(!late, "model değişikliği yayımlanmış haftaya uygulanamaz");
+        let run: Slot = serde_json::from_value(payload["run"].clone()).context("`run`")?;
         self.models.push(ModelChange {
             slot: slot.to_owned(),
-            model: str_of(payload, "model")?.to_owned(),
+            model: run.model.clone(),
             effective: effective.to_owned(),
+            run: Some(run),
         });
         Ok(())
     }
@@ -431,6 +444,46 @@ impl State {
     pub fn data_lock(&self, series: &str) -> Option<Timestamp> {
         let mine = self.targets.values().filter(|t| t.series == series);
         mine.map(|t| t.settle_due).max()
+    }
+
+    /// Damga anı kuralları; ekleme ve doğrulama aynı denetimi yapar.
+    pub fn check_stamp(&self, ev: &Event, stamped: Timestamp) -> Result<()> {
+        for (id, _) in ev.cells()? {
+            let deadline = self.targets.get(&id).context("kayıtsız hedef")?.deadline;
+            if ev.kind == "missed" {
+                ensure!(stamped >= deadline, "{id}: son andan önce `missed`");
+            } else {
+                ensure!(
+                    stamped < deadline,
+                    "{id}: damga son andan sonra ({stamped} >= {deadline})"
+                );
+            }
+        }
+        let correction = ev.kind == "correction";
+        if !correction && ev.kind != "settlement" {
+            return Ok(());
+        }
+        for item in list_of(ev.payload(), "items")? {
+            let id = str_of(item, "forecast_id")?;
+            let target = self.targets.get(id).context("kayıtsız hedef")?;
+            let end = match item["end"]["date"].as_str() {
+                Some(day) => day.parse()?,
+                None => target.end_session,
+            };
+            ensure!(
+                prices::finalized(end, &target.asset, stamped)?,
+                "{id}: sonuç kapanıştan önce damgalanmış"
+            );
+            if correction {
+                // `created_at` geriye yazılarak veri kilidi aşılamaz.
+                let lock = self.data_lock(&target.series).context("hedefsiz seri")?;
+                ensure!(
+                    time_of(&ev.body, "created_at")? >= lock || stamped < lock,
+                    "{id}: düzeltme veri kilidinden sonra damgalanmış"
+                );
+            }
+        }
+        Ok(())
     }
 
     /// Bir tahmin olayının tabi olduğu en erken son an.
@@ -630,15 +683,12 @@ impl Ledger {
             .iter()
             .min()
             .context("hiçbir TSA damgası alınamadı; olay deftere girmedi")?;
-        if ev.kind == "forecast" {
-            let deadline = state.deadline(&ev)?.context("son an yok")?;
-            if first >= deadline {
-                let rejected = self.root.join("private/rejected");
-                fs::create_dir_all(&rejected)?;
-                let to = rejected.join(format!("{:06}-{}", ev.seq, first.as_second()));
-                fs::rename(dir, &to)?;
-                bail!("damga son andan sonra ({first} >= {deadline}); olay deftere girmedi");
-            }
+        if let Err(e) = state.check_stamp(&ev, first) {
+            let rejected = self.root.join("private/rejected");
+            fs::create_dir_all(&rejected)?;
+            let to = rejected.join(format!("{:06}-{}", ev.seq, first.as_second()));
+            fs::rename(dir, &to)?;
+            return Err(e.context("olay deftere girmedi"));
         }
         let mut key = state.keys.get(str_of(&ev.body, "key_id")?).cloned();
         if ev.seq == 1 {
@@ -725,8 +775,18 @@ impl Ledger {
         Ok(())
     }
 
-    /// Defteri commit edip gönderir. Gönderim hatası olayı geçersiz kılmaz.
+    /// Defteri commit edip gönderir. Git hatası olayı geçersiz kılmaz; sonraki çalışma dener.
     fn publish(&self) -> Result<()> {
+        // Elektrik kesintisinden kalan git kilidi. Yeni kilit başka bir git sürecinindir.
+        let stale = self.root.join(".git/index.lock");
+        let old = |m: fs::Metadata| m.modified().ok()?.elapsed().ok();
+        if fs::metadata(&stale)
+            .ok()
+            .and_then(old)
+            .is_some_and(|age| age > Duration::from_secs(600))
+        {
+            fs::remove_file(&stale)?;
+        }
         let pending = self.git(&["status", "--porcelain", "-uall", "--", "ledger/events"])?;
         let names: BTreeSet<&str> = pending
             .lines()
@@ -742,8 +802,12 @@ impl Ledger {
                 "ledger: {}",
                 names.iter().copied().collect::<Vec<_>>().join(", ")
             );
-            self.git(&["add", "--", "ledger/events"])?;
-            self.git(&["commit", "-q", "-m", &message, "--", "ledger/events"])?;
+            let commit = ["commit", "-q", "-m", &message, "--", "ledger/events"];
+            let done = self.git(&["add", "--", "ledger/events"]);
+            if let Err(e) = done.and_then(|_| self.git(&commit)) {
+                eprintln!("UYARI commit edilemedi, sonraki çalışmada denenecek: {e:#}");
+                return Ok(());
+            }
         }
         let Ok(remote) = self.git(&["remote", "get-url", "origin"]) else {
             return Ok(());

@@ -8,7 +8,7 @@ use jiff::{Timestamp, ToSpan, civil::date};
 use serde_json::{Value, json};
 use xborsa_core::{
     ledger::{Ledger, keygen, sha256_hex},
-    verify, weekly,
+    settle, verify, weekly,
     xcounts::XClient,
 };
 
@@ -61,6 +61,52 @@ fn fake_x(root: &Path) {
             fs::write(root.join("private/x_cache").join(name), page.to_string()).unwrap();
         }
     }
+}
+
+/// Kaynağı veya bekleme süresi kurala uymayan sonuçlar defterin kopyasında denenir.
+fn forged_settlements_are_caught(root: &Path) {
+    let tmp = tempfile::tempdir().unwrap();
+    let copy = tmp.path().join("copy");
+    sh(
+        root,
+        "cp",
+        &["-R", root.to_str().unwrap(), copy.to_str().unwrap()],
+    );
+    let mut ledger = Ledger::open(&copy, None);
+    ledger.rekor_url = "http://127.0.0.1:9".into();
+    let state = ledger.state().unwrap();
+    let ends = |base, end| {
+        Some(settle::Ends {
+            base: (date(2026, 12, 11), base),
+            end: (date(2026, 12, 18), end),
+        })
+    };
+    let forged = [
+        ("GC", "unresolved", None, json!({})),
+        ("SP500", "void", None, json!({})),
+        (
+            "SI",
+            "ok",
+            ends(1.0, 999.0),
+            json!({"yahoo": {"closes": [43.0, 42.0]}, "cnbc-2026-12-11": {"price": 43.0},
+                "cnbc-2026-12-18": {"price": 42.0}}),
+        ),
+    ];
+    for (asset, status, ends, sources) in forged {
+        let id = format!("weekly-2026-W51-{asset}");
+        let contract = state.items[&id]["contract"].as_str();
+        let outcome = settle::Outcome { status, ends };
+        let item = settle::item(&state, &id, contract, &outcome, sources).unwrap();
+        ledger
+            .append(
+                "settlement",
+                json!({"series": "weekly-2027", "items": [item]}),
+            )
+            .unwrap();
+    }
+    let r = verify::run(&copy, None, false, Timestamp::now()).report;
+    println!("sahte sonuçlar: {:#?}", r.math);
+    assert_eq!(r.math.len(), 3);
 }
 
 #[test]
@@ -141,9 +187,28 @@ fn one_week_from_training_to_settlement() {
     ledger.append("registration", payload).unwrap();
 
     let sunday: Timestamp = "2026-12-13T09:00:00Z".parse().unwrap();
-    let none = weekly::Sources { x: None, llm: None };
-    let problems = weekly::forecast(&ledger, &none, sunday).unwrap();
+    // X geçmişinde kapatılamayan boşluk ve başka süreçten kalan git kilidi varken
+    // base ve price yine yayımlanır.
+    let x = XClient::new(root, "http://127.0.0.1:9".into(), "yok".into()).unwrap();
+    let only_x = weekly::Sources {
+        x: Some(&x),
+        llm: None,
+    };
+    let (cache, hidden) = (root.join("private/x_cache"), root.join("private/x_hidden"));
+    fs::rename(&cache, &hidden).unwrap();
+    fs::create_dir(&cache).unwrap();
+    let lock = root.join(".git/index.lock");
+    fs::write(&lock, "").unwrap();
+    let problems = weekly::forecast(&ledger, &only_x, sunday).unwrap();
     println!("1. çalışma: {problems:#?}");
+    assert!(problems.iter().any(|p| p.starts_with("X: ")));
+    fs::remove_dir_all(&cache).unwrap();
+    fs::rename(&hidden, &cache).unwrap();
+    sh(
+        root,
+        "touch",
+        &["-t", "202601010000", lock.to_str().unwrap()],
+    );
     let state = ledger.state().unwrap();
     assert!(
         state
@@ -169,7 +234,6 @@ fn one_week_from_training_to_settlement() {
         let p: BTreeMap<String, f64> = slots.iter().map(|s| (s.id(), 0.61)).collect();
         Ok(serde_json::to_vec(&p).unwrap())
     };
-    let x = XClient::new(root, "http://127.0.0.1:9".into(), "yok".into()).unwrap();
     let all = weekly::Sources {
         x: Some(&x),
         llm: Some(&answer),
@@ -185,6 +249,9 @@ fn one_week_from_training_to_settlement() {
     );
     let state = ledger.state().unwrap();
     assert_eq!(state.cells.len(), 34 + 2 + 34);
+    assert!(!lock.exists());
+    sh(root, "git", &["diff", "--quiet", "HEAD"]);
+    forged_settlements_are_caught(root);
 
     let r = verify::run(root, None, true, Timestamp::now()).report;
     r.print();

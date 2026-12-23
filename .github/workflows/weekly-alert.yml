@@ -1,8 +1,10 @@
 name: weekly-alert
 
-# Bu haftanın bir hücresi boşsa iş başarısız olur ve GitHub e-posta gönderir.
+# Bu haftanın bir hücresi boşsa veya bir sonuç üç günden uzun süredir bekliyorsa
+# iş başarısız olur ve GitHub e-posta gönderir.
 on:
   schedule:
+    - cron: "0 13 * * 1-6"
     - cron: "30 16 * * 0"
     - cron: "15 20 * * 0"
   workflow_dispatch:

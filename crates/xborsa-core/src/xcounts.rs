@@ -238,14 +238,18 @@ impl XClient {
         let mut token = None;
         for n in 0..max_pages {
             let path = cache.join(format!("{stem}_{n:03}.json"));
-            let page = if path.exists() {
-                read_page(&path)?
+            let fresh = !path.exists();
+            let page = if fresh {
+                self.fetch(q, from, to, token.as_deref(), budget)?
             } else {
-                let page = self.fetch(q, from, to, token.as_deref(), budget)?;
-                store(&path, &serde_json::to_vec(&page)?)?;
-                page
+                read_page(&path)?
             };
-            let context = || format!("{} (incelenmeden silinmemeli)", path.display());
+            // Bozuk yanıt önbelleğe girmez; incelemek için `.bad` adıyla kalır.
+            let bad = path.with_extension("bad");
+            if fresh {
+                store(&bad, &serde_json::to_vec(&page)?)?;
+            }
+            let context = || format!("{stem}_{n:03}");
             let got = page.days().with_context(context)?;
             let (first, last) = ends(&got).with_context(context)?;
             let joined = match ends(&days) {
@@ -258,13 +262,19 @@ impl XClient {
                 context()
             );
             days.extend(got);
-            if days.len() == total {
+            let done = days.len() == total;
+            ensure!(
+                done || page.next_token.is_some(),
+                "{}: eksik gün var ama next_token yok",
+                context()
+            );
+            if fresh {
+                fs::rename(&bad, &path)?;
+            }
+            if done {
                 break;
             }
-            token = Some(
-                page.next_token
-                    .with_context(|| format!("{}: eksik gün var ama next_token yok", context()))?,
-            );
+            token = page.next_token;
         }
         ensure!(
             days.len() == total,
@@ -761,8 +771,12 @@ mod tests {
             let mock = Mock::start(move |_, _| (200, "", text.clone()));
             let client = mock.client(root.path());
             assert!(client.week(SATURDAY).is_err());
-            assert!(client.week(SATURDAY).is_err());
-            assert_eq!(mock.seen().len(), 1, "saklanan sayfa yeniden istenmez");
+            assert_eq!(mock.seen().len(), 1);
+            // Bozuk sayfa saklanmaz: X düzelince aynı hafta alınabilir.
+            Mock::start(|_, p| counts(p, 5))
+                .client(root.path())
+                .week(SATURDAY)
+                .unwrap();
         }
     }
 

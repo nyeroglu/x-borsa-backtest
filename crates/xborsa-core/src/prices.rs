@@ -33,6 +33,13 @@ fn fetch(url: &str, raw_dir: &Path) -> Result<(Vec<u8>, String)> {
     Ok((body, sha))
 }
 
+/// Sunucu "böyle bir sembol yok" dedi; ağ hatası veya hız sınırı değildir.
+pub fn not_found(e: &anyhow::Error) -> bool {
+    e.chain()
+        .filter_map(|c| c.downcast_ref::<reqwest::Error>())
+        .any(|c| c.status() == Some(reqwest::StatusCode::NOT_FOUND))
+}
+
 fn store_raw(body: &[u8], raw_dir: &Path) -> Result<String> {
     let sha = sha256_hex(body);
     fs::create_dir_all(raw_dir)?;

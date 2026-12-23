@@ -86,14 +86,23 @@ struct Config {
     slots: BTreeMap<String, Slot>,
 }
 
-#[derive(Deserialize)]
-struct Slot {
-    provider: String,
-    model: String,
-    argv: Vec<String>,
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Slot {
+    pub provider: String,
+    pub model: String,
+    pub argv: Vec<String>,
 }
 
 impl Slot {
+    /// Kayıtlı komutun aynısı; yalnız model değişir.
+    pub fn successor(root: &Path, slot: &str, provider: &str, model: &str) -> Result<Self> {
+        let mut out = config(root)?.slot(slot)?;
+        let at = out.argv.iter().position(|a| a == "--model");
+        let name = at.and_then(|i| out.argv.get_mut(i + 1));
+        *name.context("komutta `--model` yok")? = format!("{provider}/{model}");
+        (out.provider, out.model) = (provider.to_owned(), model.to_owned());
+        Ok(out)
+    }
     /// `--mode json` çıktısında son asistan iletisinin metni; başka modele geçilmişse hata.
     /// Bu bayrak yoksa çıktının kendisi yanıttır.
     fn answer_text(&self, raw: &str) -> Result<String> {
@@ -122,6 +131,17 @@ impl Slot {
     }
 }
 
+impl Config {
+    fn slot(&self, name: &str) -> Result<Slot> {
+        let slot = self.slots.get(name).cloned();
+        slot.with_context(|| format!("{CONFIG}: `{name}` yok"))
+    }
+}
+
+fn config(root: &Path) -> Result<Config> {
+    serde_json::from_slice(&fs::read(root.join(CONFIG))?).context(CONFIG)
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Answer {
     pub model: String,
@@ -147,20 +167,22 @@ struct Attempt {
 pub type Runner<'a> = dyn Fn(&[String], &str, Duration) -> Result<Vec<u8>> + 'a;
 
 /// İlk geçerli yanıt bağlayıcıdır; hafta ve yuva başına en fazla üç deneme yapılır.
+/// Yanıt hiç gelmediyse kalan denemeler sonraki çalışmaya saklanır ve hata döner.
+/// `Ok(None)`: üç deneme de bitti. `successor`, `model_change` ile gelen halef modeldir.
 pub fn ask(
     root: &Path,
     week: &str,
     slot: &str,
+    successor: Option<&Slot>,
     prompt: &str,
     ids: &[String],
     runner: &Runner<'_>,
 ) -> Result<Option<Answer>> {
-    let path = root.join(CONFIG);
-    let config: Config = serde_json::from_slice(&fs::read(&path)?).context(CONFIG)?;
-    let cfg = config
-        .slots
-        .get(slot)
-        .with_context(|| format!("{CONFIG}: `{slot}` yok"))?;
+    let config = config(root)?;
+    let cfg = match successor {
+        Some(s) => s.clone(),
+        None => config.slot(slot)?,
+    };
     let dir = private_dir(root, &[week, slot])?;
     let lock = File::create(dir.join(".lock"))?;
     lock.lock()?;
@@ -169,6 +191,7 @@ pub fn ask(
     let mut attempts = Vec::new();
     for n in 1..=ATTEMPTS {
         let path = dir.join(format!("{n}.json"));
+        let mut unanswered = false;
         let (attempt, bytes) = match fs::read(&path) {
             Ok(bytes) => {
                 let attempt: Attempt =
@@ -197,8 +220,10 @@ pub fn ask(
                     let raw = attempt
                         .raw
                         .insert(String::from_utf8_lossy(&raw).into_owned());
-                    parse(&cfg.answer_text(raw)?, ids)
+                    cfg.answer_text(raw)
                 });
+                unanswered = result.is_err();
+                let result = result.and_then(|text| parse(&text, ids));
                 match result {
                     Ok(p) => attempt.p = Some(p),
                     Err(e) => attempt.error = Some(format!("{e:#}")),
@@ -217,6 +242,12 @@ pub fn ask(
                 p,
                 attempts,
             }));
+        }
+        if unanswered && n < ATTEMPTS {
+            bail!(
+                "{n}. deneme yanıtsız: {}",
+                attempt.error.unwrap_or_default()
+            );
         }
     }
     Ok(None)
@@ -421,11 +452,12 @@ mod tests {
     /// Sırayla verilen yanıtlarla sorar; sonuç ve yapılan çağrı sayısı.
     fn ask_with(root: &Path, replies: &[&str]) -> (Option<Answer>, usize) {
         let calls = Cell::new(0);
-        let answer = ask(root, WEEK, "llm_claude", "istem", &ids(), &|_, _, _| {
+        let runner = |_: &[String], _: &str, _: Duration| {
             let n = calls.get();
             calls.set(n + 1);
             ok(replies[n])
-        });
+        };
+        let answer = ask(root, WEEK, "llm_claude", None, "istem", &ids(), &runner);
         (answer.unwrap(), calls.get())
     }
 
@@ -476,6 +508,7 @@ mod tests {
             root.path(),
             "2027-W02",
             "llm_claude",
+            None,
             "x",
             &ids(),
             &|_, _, _| ok(GOOD),
@@ -492,6 +525,7 @@ mod tests {
                     root.path(),
                     WEEK,
                     "llm_claude",
+                    None,
                     "istem",
                     &ids(),
                     &|_, _, _| panic!("süreç öldü"),
@@ -505,21 +539,47 @@ mod tests {
     }
 
     #[test]
-    fn runner_errors_are_recorded() {
+    fn an_outage_spends_one_attempt_per_run() {
         let root = root();
-        let answer = ask(
-            root.path(),
-            WEEK,
-            "llm_claude",
-            "istem",
-            &ids(),
-            &|_, _, _| bail!("kota doldu"),
-        );
-        assert_eq!(answer.unwrap(), None);
+        let run = || {
+            let quota = |_: &[String], _: &str, _: Duration| bail!("kota doldu");
+            ask(
+                root.path(),
+                WEEK,
+                "llm_claude",
+                None,
+                "istem",
+                &ids(),
+                &quota,
+            )
+        };
+        assert!(run().is_err());
+        assert!(run().is_err());
+        assert_eq!(run().unwrap(), None);
         let path = root.path().join("private/llm/2027-W01/llm_claude/3.json");
         let record: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(record["error"], "kota doldu");
         assert_eq!(record["request_sha256"], sha256_hex("istem".as_bytes()));
+    }
+
+    #[test]
+    fn successor_runs_the_same_command_with_its_own_model() {
+        let root = root();
+        let next = Slot::successor(root.path(), "llm_claude", "anthropic", "claude-6").unwrap();
+        let run = |argv: &[String], _: &str, _: Duration| {
+            assert!(argv.contains(&"anthropic/claude-6".to_owned()));
+            Ok(events("claude-6", "stop", GOOD).into_bytes())
+        };
+        let answer = ask(
+            root.path(),
+            WEEK,
+            "llm_claude",
+            Some(&next),
+            "istem",
+            &ids(),
+            &run,
+        );
+        assert_eq!(answer.unwrap().unwrap().model, "claude-6");
     }
 
     #[test]
@@ -530,6 +590,7 @@ mod tests {
             root.path(),
             WEEK,
             "llm_claude",
+            None,
             "başka",
             &ids(),
             &|_, _, _| ok(GOOD),

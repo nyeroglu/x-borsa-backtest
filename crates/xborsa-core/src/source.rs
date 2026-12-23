@@ -49,25 +49,62 @@ pub fn audit(root: &Path, state: &State, events: &[Event]) -> Checks {
     let mut out = Checks::default();
     indexes(state, &mut out);
     let private = root.join("private");
-    let weekly: Vec<&Event> = events
-        .iter()
-        .filter(|e| e.kind == "forecast" && e.payload().get("week").is_some())
-        .collect();
-    if weekly.is_empty() {
+    let weekly = |e: &&Event| e.kind == "forecast" && e.payload().get("week").is_some();
+    if !events.iter().any(|e| weekly(&e)) {
         return out;
     }
     if !private.join("weeks").is_dir() {
         out.notes.push(
-            "ham emtia fiyatı, X ve AI yanıtları: DENETLENMEDİ (`private/` verilmedi)".into(),
+            "emtia sonuç fiyatları, ham X ve AI yanıtları: DENETLENMEDİ (`private/` verilmedi)"
+                .into(),
         );
         return out;
     }
-    for ev in weekly {
-        if let Err(e) = inputs(root, &private, ev) {
+    for ev in events {
+        let checked = match ev.kind.as_str() {
+            "forecast" if weekly(&ev) => inputs(root, &private, ev),
+            "settlement" | "correction" => outcomes(&private.join("raw"), ev, &mut out.notes),
+            _ => Ok(()),
+        };
+        if let Err(e) = checked {
             out.errors.push(format!("{}: {e:#}", ev.dir_name()));
         }
     }
     out
+}
+
+/// Sonuçta yazılı kaynak fiyatları, özeti verilen ham yanıttan yeniden okunur.
+fn outcomes(raw: &Path, ev: &Event, notes: &mut Vec<String>) -> Result<()> {
+    for item in list_of(ev.payload(), "items")? {
+        let id = str_of(item, "forecast_id")?;
+        for (name, source) in item["sources"].as_object().context("`sources` yok")? {
+            if name == "official" {
+                notes.push(format!("{id}: resmî belge elle denetlenmeli"));
+                continue;
+            }
+            let sha = str_of(source, "raw_sha256")?;
+            let path = raw.join(format!("{sha}.json"));
+            hash_is(&path, sha)?;
+            let body = fs::read(&path)?;
+            let same = if let Some(day) = name.strip_prefix("cnbc-") {
+                prices::parse_cnbc(&body, day.parse()?)? == source["price"].as_f64()
+            } else {
+                let table = match name.as_str() {
+                    "yahoo" => prices::parse_yahoo(&body)?,
+                    "isyatirim" => prices::parse_is_yatirim(&body)?,
+                    _ => prices::parse_fred(&body)?,
+                };
+                // Sonuçsuz kalan hedefte seans tarihleri yazılı değildir.
+                ["base", "end"].iter().enumerate().all(|(i, end)| {
+                    let day = item[end]["date"].as_str().and_then(|d| d.parse().ok());
+                    let close = source["closes"][i].as_f64();
+                    close.is_none() || day.is_none_or(|d: Date| table.get(&d).copied() == close)
+                })
+            };
+            ensure!(same, "{id}: `{name}` fiyatı ham yanıttan farklı");
+        }
+    }
+    Ok(())
 }
 
 /// Endeks sonuçlarını herkesin erişebildiği kaynaktan yeniden denetler.
@@ -80,6 +117,13 @@ fn indexes(state: &State, out: &mut Checks) {
             .filter(|(id, s)| state.targets[*id].asset == asset && s.item.get("end").is_some())
             .map(|(id, s)| (id, &s.item))
             .collect();
+        for (id, s) in &state.settled {
+            if state.targets[id].asset == asset && s.item.get("end").is_none() {
+                let status = &s.item["status"];
+                out.notes
+                    .push(format!("{id}: {status}, analiz dışında; elle bakılmalı"));
+            }
+        }
         let days: Result<Vec<Date>> = settled
             .iter()
             .flat_map(|(_, i)| [&i["base"], &i["end"]])
@@ -125,11 +169,10 @@ fn indexes(state: &State, out: &mut Checks) {
                 _ => primary,
             };
             // Tek kaynakla sonuçlanan hedefte hangi kaynağın kullanıldığı `closes` alanındadır.
-            let used = if item["sources"][used]["closes"].is_array() {
-                used
-            } else {
-                "yahoo"
-            };
+            let used = [used, "fred", "yahoo"]
+                .into_iter()
+                .find(|n| item["sources"][*n]["closes"].is_array())
+                .unwrap_or(used);
             let Some(table) = tables.get(used) else {
                 out.failed.push(format!("{id}: {used} indirilemedi"));
                 continue;

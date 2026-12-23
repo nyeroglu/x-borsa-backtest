@@ -41,14 +41,14 @@ Haftada 87, yılda 4.524 tahmin hücresi vardır. `llm_median`, zamanında kanı
 
 ### AI modelleri
 
-- Haftada model başına en fazla üç deneme yapılır; ilk geçerli yanıt bağlayıcıdır.
+- Haftada model başına en fazla üç deneme yapılır; ilk geçerli yanıt bağlayıcıdır. Model hiç yanıt vermezse kalan denemeler aynı pazarın sonraki çalışmasına bırakılır.
 - Girdi bütün modellerde aynıdır: varlık adları, tarihler, son 61 kapanış, `p0`. Modellerin araç veya internet erişimi yoktur. Genel dünya bilgilerini kullanabilirler.
 - Çağrıyı yapan `omp` programı isteme günün tarihini, işletim sistemini, geçici klasör yolunu ve kısa bir genel notu ekler.
-- Kaldırılan modelin yerine sağlayıcının resmî belgesindeki halefi, `model_change` olayından sonraki ilk haftada geçer.
+- Kaldırılan modelin yerine sağlayıcının resmî belgesindeki halefi, `model_change` olayından sonraki ilk haftada geçer. Halefin adı ve komutu bu olayda yazılıdır; komutta yalnız model değişir.
 
 ## Kontratlar
 
-- Kontrat ve tarih listesi `configs/contracts.csv` dosyasındadır. Son işlem ve ilk bildirim gününün erken olanı, hedef cumadan en az 10 takvim günü sonra olan en yakın kontrat seçilir. Baz ve bitiş aynı kontrattandır.
+- Kontrat ve tarih listesi `configs/contracts.csv` dosyasındadır. Son işlem ve ilk bildirim gününün erken olanı, hedef cumadan en az 10 takvim günü sonra olan en yakın kontrat seçilir. Bu kontrat Yahoo'da hiç yoksa (HTTP 404) listedeki sonraki vade kullanılır; geçici hatada vade değişmez. Baz ve bitiş aynı kontrattandır.
 - Yalnız şu vadeler kullanılır; diğerleri işlem hacmi düşük olduğu için dışarıdadır: GC G J M Q Z, SI H K N U Z, HG H K N U Z, PL F J N V, PA H M U Z, ZC H K N U Z, ZW H K N U Z, ZS F H K N Q U X, KC H K N U Z, SB H K N V, CC H K N U Z, CT H K N V Z. CL, BZ ve NG'de bütün aylar kullanılır.
 
 ## Fiyat ve sonuç

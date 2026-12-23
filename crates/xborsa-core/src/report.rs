@@ -1,6 +1,10 @@
 //! H1/H2 analizi ve sitenin okuduğu `live.json`.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 use anyhow::Result;
 use jiff::Timestamp;
@@ -9,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::{
     experts,
-    ledger::{CellState, State},
+    ledger::{CellState, Event, State},
     llm_panel::median,
     stats::{NullDist, block_bootstrap, brier, hac, holm},
     verify::{Audit, Evidence},
@@ -29,16 +33,17 @@ enum Rule {
 }
 
 /// Bir haftanın bir varlığı.
-struct Cell<'a> {
+struct Cell {
     y: Option<bool>,
-    p0: Option<f64>,
+    p0: f64,
     void: bool,
-    /// tahminci → (olasılık, zamanında mı)
-    p: BTreeMap<&'a str, (f64, bool)>,
+    /// tahminci → (olasılık, zamanında mı). `price_x_pre` ve `model:<yuva>:<sürüm>`
+    /// planlanan hücre değildir; duyarlılık sonuçları için eklenir.
+    p: BTreeMap<String, (f64, bool)>,
     index: bool,
 }
 
-impl Cell<'_> {
+impl Cell {
     fn get(&self, who: &str, late: bool) -> Option<f64> {
         self.p
             .get(who)
@@ -63,7 +68,7 @@ impl Cell<'_> {
     fn diff(&self, who: &str, rule: Rule) -> Option<f64> {
         let y = self.y?;
         let late = rule == Rule::WithLate;
-        let fill = if rule == Rule::FillP0 { self.p0 } else { None };
+        let fill = (rule == Rule::FillP0).then_some(self.p0);
         let a = self.get("price", late).or(fill)?;
         let b = self.rival(who, late).or(fill)?;
         Some(brier(a, y) - brier(b, y))
@@ -94,17 +99,33 @@ fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     (n > 0).then(|| sum / f64::from(n))
 }
 
-type Weeks<'a> = BTreeMap<&'a str, Vec<Cell<'a>>>;
+type Weeks<'a> = BTreeMap<&'a str, Vec<Cell>>;
 
-fn weeks<'a>(state: &'a State, proofs: &BTreeMap<u64, Evidence>) -> Weeks<'a> {
+fn weeks<'a>(
+    state: &'a State,
+    events: &[Event],
+    proofs: &BTreeMap<u64, Evidence>,
+    p0: &dyn Fn(&str) -> f64,
+) -> Weeks<'a> {
     let mut out: Weeks = BTreeMap::new();
-    let mut cells: BTreeMap<&str, BTreeMap<&str, (f64, bool)>> = BTreeMap::new();
-    for ((id, who), cell) in &state.cells {
-        if let CellState::Forecast { seq, p, .. } = cell {
+    let mut cells: BTreeMap<&str, BTreeMap<String, (f64, bool)>> = BTreeMap::new();
+    for ev in events.iter().filter(|e| e.kind == "forecast") {
+        for item in ev.payload()["items"].as_array().into_iter().flatten() {
+            let id = item["forecast_id"].as_str().unwrap_or_default();
             let timely = proofs
-                .get(seq)
+                .get(&ev.seq)
                 .is_some_and(|e| e.timely(state.targets[id].deadline));
-            cells.entry(id).or_default().insert(who, (*p, timely));
+            let mine = cells.entry(id).or_default();
+            for (who, p) in item["p_up"].as_object().into_iter().flatten() {
+                let p = (p.as_f64().unwrap_or_default(), timely);
+                mine.insert(who.clone(), p);
+                if let Some(model) = item["models"][who].as_str() {
+                    mine.insert(format!("model:{who}:{model}"), p);
+                }
+            }
+            if let Some(p) = item["sensitivity"]["price_x_pre"].as_f64() {
+                mine.insert("price_x_pre".into(), (p, timely));
+            }
         }
     }
     for (id, t) in &state.targets {
@@ -114,7 +135,7 @@ fn weeks<'a>(state: &'a State, proofs: &BTreeMap<u64, Evidence>) -> Weeks<'a> {
         let item = state.settled.get(id).map(|s| &s.item);
         out.entry(week).or_default().push(Cell {
             y: item.and_then(|i| i["y"].as_u64()).map(|y| y == 1),
-            p0: state.items.get(id).and_then(|i| i["p0"].as_f64()),
+            p0: p0(&t.asset),
             void: item.is_some_and(|i| i["status"] == "void"),
             p: cells.remove(id.as_str()).unwrap_or_default(),
             index: INDEXES.contains(&t.asset.as_str()),
@@ -134,8 +155,9 @@ fn series(weeks: &Weeks, who: &str, index_only: bool, rule: Rule) -> Vec<Option<
 }
 
 /// p-değerleri yalnız bütün haftalık hedefler sonuçlandığında üretilir.
-pub fn hypotheses(state: &State, proofs: &BTreeMap<u64, Evidence>) -> Value {
-    let weeks = weeks(state, proofs);
+fn hypotheses(audit: &Audit, p0: &dyn Fn(&str) -> f64) -> Value {
+    let state = &audit.state;
+    let weeks = weeks(state, &audit.events, &audit.proofs, p0);
     if weeks.is_empty() {
         return Value::Null;
     }
@@ -198,6 +220,9 @@ pub fn hypotheses(state: &State, proofs: &BTreeMap<u64, Evidence>) -> Value {
             test["hac_holm"] = json!(table[i]);
             test["bootstrap"] = json!(boot[i]);
             test["bootstrap_holm"] = json!(boot_adjusted[i]);
+            let names = weeks.keys().zip(&main[i]);
+            let missing: Vec<_> = names.filter(|(_, d)| d.is_none()).map(|(w, _)| w).collect();
+            test["missing_weeks"] = json!(missing);
         }
         out[name] = test;
     }
@@ -211,6 +236,29 @@ pub fn hypotheses(state: &State, proofs: &BTreeMap<u64, Evidence>) -> Value {
         })
         .into();
     out["models"] = json!(models);
+    let versions: BTreeSet<&String> = weeks
+        .values()
+        .flatten()
+        .flat_map(|c| c.p.keys())
+        .filter(|w| w.starts_with("model:"))
+        .collect();
+    let versions: BTreeMap<&str, Value> = versions
+        .into_iter()
+        .map(|w| {
+            let d: Vec<f64> = series(&weeks, w, false, Rule::Timely)
+                .into_iter()
+                .flatten()
+                .collect();
+            let shown = json!({"weeks": d.len(), "mean": mean(d.iter().copied())});
+            (&w["model:".len()..], shown)
+        })
+        .collect();
+    out["versions"] = json!(versions);
+    let pre = series(&weeks, "price_x_pre", true, Rule::Timely);
+    out["price_x_pre"] = json!({"mean": mean(pre.iter().copied().flatten())});
+    if complete {
+        out["price_x_pre"]["p"] = json!(null_p(&pre, 4));
+    }
     out
 }
 
@@ -233,6 +281,9 @@ pub fn live(root: &Path, audit: &Audit, now: Timestamp) -> Result<Value> {
         events,
         proofs,
     } = audit;
+    let trained = root.join(weekly::MODELS);
+    let trained = trained.exists().then(|| weekly::models(root)).transpose()?;
+    let p0 = |asset: &str| trained.as_ref().map_or(0.5, |m| weekly::p0_of(m, asset));
     let mut by_target: BTreeMap<&str, Vec<Forecast>> = BTreeMap::new();
     for cell in &state.matrix {
         let (id, who) = cell;
@@ -312,7 +363,7 @@ pub fn live(root: &Path, audit: &Audit, now: Timestamp) -> Result<Value> {
         "names": names,
         "events": events,
         "targets": targets,
-        "hypotheses": hypotheses(state, proofs),
+        "hypotheses": hypotheses(audit, &p0),
     }))
 }
 
@@ -337,12 +388,14 @@ pub fn retro(root: &Path) -> Result<Value> {
 mod tests {
     use super::*;
 
-    fn cell(p: &[(&'static str, f64, bool)], y: Option<bool>) -> Cell<'static> {
+    fn cell(p: &[(&str, f64, bool)], y: Option<bool>) -> Cell {
         Cell {
             y,
-            p0: Some(0.5),
+            p0: 0.5,
             void: false,
-            p: p.iter().map(|(w, p, t)| (*w, (*p, *t))).collect(),
+            p: p.iter()
+                .map(|(w, p, t)| ((*w).to_owned(), (*p, *t)))
+                .collect(),
             index: false,
         }
     }

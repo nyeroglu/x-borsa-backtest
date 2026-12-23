@@ -118,6 +118,7 @@ enum Cmd {
     /// Kaldırılan AI modelinin resmî halefini kaydeder.
     ModelChange {
         forecaster: String,
+        provider: String,
         model: String,
         /// İlk uygulanacak hafta, ör. 2027-W20.
         #[arg(long)]
@@ -305,6 +306,7 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Cmd::ModelChange {
             forecaster,
+            provider,
             model,
             from_week,
             source,
@@ -312,7 +314,7 @@ fn run(cli: Cli) -> Result<u8> {
         } => {
             let payload = json!({
                 "forecaster": forecaster,
-                "model": model,
+                "run": llm_panel::Slot::successor(&root, &forecaster, &provider, &model)?,
                 "effective_from": format!("weekly-{from_week}"),
                 "source": source,
                 "source_sha256": sha256_hex(&fs::read(document)?),
@@ -330,11 +332,16 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Cmd::WitnessStatement { name, out } => return witness(&root, &name, &out, now),
         Cmd::CheckWeek => {
-            let empty = weekly::empty_today(&ledger.state()?, now);
+            let state = ledger.state()?;
+            let empty = weekly::empty_today(&state, now);
+            let overdue = weekly::overdue(&state, now);
             for cell in &empty {
                 println!("BOŞ: {cell}");
             }
-            return Ok(u8::from(!empty.is_empty()));
+            for id in &overdue {
+                println!("SONUÇ BEKLİYOR (resmî fiyat gerekebilir): {id}");
+            }
+            return Ok(u8::from(!empty.is_empty() || !overdue.is_empty()));
         }
         Cmd::ExpertsRun => {
             ledger.resume()?;

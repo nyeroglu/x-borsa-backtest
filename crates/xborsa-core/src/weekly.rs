@@ -605,7 +605,7 @@ fn extra_closures(root: &Path, asset: &str) -> Result<Vec<Date>> {
 }
 
 /// Planlı seans olağanüstü kapandıysa o haftanın önceki seansı; hiç yoksa `None`.
-fn actual_session(root: &Path, asset: &str, scheduled: Date) -> Result<Option<Date>> {
+pub(crate) fn actual_session(root: &Path, asset: &str, scheduled: Date) -> Result<Option<Date>> {
     let mut closed = contracts::holidays(root, contracts::calendar_of(asset))?;
     let extra = extra_closures(root, asset)?;
     if !extra.contains(&scheduled) {
@@ -616,7 +616,7 @@ fn actual_session(root: &Path, asset: &str, scheduled: Date) -> Result<Option<Da
 }
 
 /// Baz haftasında hiç seans kalmadıysa daha önceki haftanın son seansı.
-fn base_of(root: &Path, asset: &str, scheduled: Date) -> Result<Date> {
+pub(crate) fn base_of(root: &Path, asset: &str, scheduled: Date) -> Result<Date> {
     let mut day = scheduled;
     for _ in 0..4 {
         if let Some(found) = actual_session(root, asset, day)? {
@@ -649,17 +649,19 @@ fn input(root: &Path, slot: &Slot, table: &[Contract], now: Timestamp) -> Result
         let got = index_closes(&slot.asset, from, base, root)?;
         checked(got, base).map(|(c, sha)| (None, c, sha))?
     } else {
-        // Kontrat Yahoo'da yoksa listedeki sonraki vade denenir.
+        // Yalnız Yahoo'da hiç olmayan kontratta sonraki vadeye geçilir; geçici hata
+        // sonraki çalışmaya kalır.
         let mut last = anyhow::anyhow!("kontrat yok");
         let mut found = None;
         for c in candidates(table, &slot.asset, slot.friday()) {
-            let got = prices::yahoo_daily(&c.yahoo, from, base, &root.join("private/raw"));
-            match got.and_then(|g| checked(g, base)) {
-                Ok((closes, sha)) => {
+            match prices::yahoo_daily(&c.yahoo, from, base, &root.join("private/raw")) {
+                Ok(got) => {
+                    let (closes, sha) = checked(got, base).context(c.contract.clone())?;
                     found = Some((Some(c.contract.clone()), closes, sha));
                     break;
                 }
-                Err(e) => last = e.context(c.contract.clone()),
+                Err(e) if prices::not_found(&e) => last = e.context(c.contract.clone()),
+                Err(e) => return Err(e.context(c.contract.clone())),
             }
         }
         found.ok_or(last)?
@@ -745,7 +747,7 @@ fn own_p(models: &Models, asset: &str, who: &str, features: &Value) -> Result<f6
     model.p_up(&vector(&model.features, features)?)
 }
 
-fn p0_of(models: &Models, asset: &str) -> f64 {
+pub(crate) fn p0_of(models: &Models, asset: &str) -> f64 {
     models.index.get(asset).map_or(0.5, |m| m.p0)
 }
 
@@ -813,22 +815,19 @@ pub fn forecast(ledger: &Ledger, src: &Sources, now: Timestamp) -> Result<Vec<St
         let mut who: Vec<&str> = vec!["base", "price"];
         let mut extra = Map::new();
         if let (true, Some((daily, sha))) = (is_index(&slot.asset), &x) {
-            let saturday = slot.monday.checked_sub(9.days())?;
-            let m = market(&slot.asset);
-            let full = features::x(daily, m, saturday, 7, slot.monday)?;
-            features.extend(named(&features::INDEX_X[4..], &full));
-            let days = i64::from((input.base_session - saturday).get_days());
-            let mut pre = price_features(input)?;
-            let short = features::x(daily, m, saturday, days, slot.monday)?;
-            pre.extend(named(&features::INDEX_X[4..], &short));
-            let pre = Value::from(pre);
-            let p = own_p(&trained, &slot.asset, "price_x_pre", &pre)?;
-            extra.insert(
-                "sensitivity".into(),
-                json!({"price_x_pre": p, "features": pre}),
-            );
-            extra.insert("x_sha256".into(), json!(sha));
-            who.push("price_x");
+            match x_features(slot, input, daily) {
+                Ok((full, pre)) => {
+                    features.extend(full);
+                    let p = own_p(&trained, &slot.asset, "price_x_pre", &pre)?;
+                    extra.insert(
+                        "sensitivity".into(),
+                        json!({"price_x_pre": p, "features": pre}),
+                    );
+                    extra.insert("x_sha256".into(), json!(sha));
+                    who.push("price_x");
+                }
+                Err(e) => problems.push(format!("{id} X: {e:#}")),
+            }
         }
         who.retain(|w| open(&state, &id, w));
         if who.is_empty() {
@@ -901,12 +900,33 @@ fn item(
     Ok(out)
 }
 
+/// Tam haftanın X özellikleri ve yalnız baz seansından önceki günleri kullanan sürüm.
+fn x_features(slot: &Slot, input: &Input, daily: &Daily) -> Result<(Map<String, Value>, Value)> {
+    let saturday = slot.monday.checked_sub(9.days())?;
+    let window = |days: i64| -> Result<Map<String, Value>> {
+        let x = features::x(daily, market(&slot.asset), saturday, days, slot.monday)?;
+        Ok(named(&features::INDEX_X[4..], &x))
+    };
+    let mut pre = price_features(input)?;
+    pre.extend(window(i64::from(
+        (input.base_session - saturday).get_days(),
+    ))?);
+    Ok((window(7)?, pre.into()))
+}
+
 /// Haftanın X sayımları; ham sayılar tuzla birlikte özel kalır, özeti yayımlanır.
+/// Özellikler 27 kesintisiz hafta ister: kaçırılmış haftalar da burada tamamlanır.
 fn week_x(root: &Path, slot: &Slot, client: Option<&xcounts::XClient>) -> Result<(Daily, String)> {
     let saturday = slot.monday.checked_sub(9.days())?;
-    client
-        .context("X erişimi yapılandırılmadı")?
-        .week(saturday)?;
+    let client = client.context("X erişimi yapılandırılmadı")?;
+    let known = xcounts::daily(root)?;
+    for back in (0..=features::HISTORY_WEEKS).rev() {
+        let start = saturday.checked_sub((back * 7).days())?;
+        let end = start.checked_add(7.days())?;
+        if known.is_empty() || known.values().any(|d| d.range(start..end).count() < 7) {
+            client.week(start)?;
+        }
+    }
     let daily = xcounts::daily(root)?;
     let path = week_dir(root, &slot.week).join("x.json");
     if !path.exists() {
@@ -969,7 +989,8 @@ fn llm(
         })
         .collect();
     let prompt = llm_panel::lock_prompt(root, week, &llm_panel::prompt(week, &assets))?;
-    let answer = llm_panel::ask(root, week, who, &prompt, &ids, run)?;
+    let successor = state.successor(who, &ids[0]);
+    let answer = llm_panel::ask(root, week, who, successor, &prompt, &ids, run)?;
     let answer = answer.context("üç denemede geçerli yanıt alınamadı")?;
     let registered = state.model_for(who, &ids[0]).context("kayıtlı model yok")?;
     ensure!(
@@ -1207,7 +1228,7 @@ fn settle_one(
         let o: Official = load(&path)?;
         sources.insert(
             "official".into(),
-            json!({"document_sha256": o.document_sha256}),
+            json!({"document_sha256": o.document_sha256, "closes": [o.base, o.end]}),
         );
         manual = Some(Ends {
             base: (base, o.base),
@@ -1253,7 +1274,7 @@ pub fn correct(
         status: "official",
         ends: Some(ends),
     };
-    let sources = json!({"official": {"document_sha256": sha}});
+    let sources = json!({"official": {"document_sha256": sha, "closes": [base, end]}});
     let item = settle::item(&state, id, old.item["contract"].as_str(), &outcome, sources)?;
     ledger.append(
         "correction",
@@ -1263,6 +1284,21 @@ pub fn correct(
 
 fn locked_contract<'a>(state: &'a State, id: &str) -> Option<&'a str> {
     state.items.get(id)?["contract"].as_str()
+}
+
+/// Sonucun ait olması gereken kontrat: tahminle kilitlenen, tahmin yoksa kuralın seçtiği.
+pub(crate) fn settlement_contract(root: &Path, state: &State, id: &str) -> Result<Option<String>> {
+    let t = &state.targets[id];
+    if is_index(&t.asset) {
+        return Ok(None);
+    }
+    if let Some(name) = locked_contract(state, id) {
+        return Ok(Some(name.to_owned()));
+    }
+    let friday = monday_of(t.end_session).checked_add(4.days())?;
+    let table = contracts::load(root)?;
+    let chosen = contracts::select(&table, &t.asset, friday).context("kontrat bulunamadı")?;
+    Ok(Some(chosen.contract.clone()))
 }
 
 /// Son anı geçmiş bütün boş hücrelere `missed` yazar.
@@ -1359,6 +1395,10 @@ pub fn audit(root: &Path, state: &State, ev: &Event) -> Result<()> {
                 );
             }
         }
+        ensure!(
+            item["p_up"].get("price_x").is_none() || item.get("sensitivity").is_some(),
+            "{id}: `price_x_pre` duyarlılık tahmini yok"
+        );
         if let Some(s) = item.get("sensitivity") {
             let again = own_p(&models, asset, "price_x_pre", &s["features"])?;
             ensure!(
@@ -1379,6 +1419,17 @@ pub fn audit_input(root: &Path, week: &str, item: &Value) -> Result<()> {
         item["base"] == json!({"date": day, "close": close})
             && item["raw_sha256"] == input.raw_sha256.as_str(),
         "baz fiyatı veya ham özet girdiden farklı"
+    );
+    let raw = root.join("private/raw");
+    let body = fs::read(raw.join(format!("{}.json", input.raw_sha256)))?;
+    let source = if asset == "BIST100" {
+        prices::parse_is_yatirim(&body)?
+    } else {
+        prices::parse_yahoo(&body)?
+    };
+    ensure!(
+        input.closes.iter().all(|(d, c)| source.get(d) == Some(c)),
+        "girdi kapanışları ham yanıttan farklı"
     );
     let Some(published) = item["features"].as_object() else {
         return Ok(());
@@ -1417,6 +1468,14 @@ pub fn empty_today(state: &State, now: Timestamp) -> Vec<String> {
         .filter(|c| due(&c.0) && !state.cells.contains_key(*c))
         .map(|(id, who)| format!("{id} / {who}"))
         .collect()
+}
+
+/// Bitişinden üç günden fazla geçtiği hâlde sonucu yazılmamış hedefler.
+pub fn overdue(state: &State, now: Timestamp) -> Vec<String> {
+    let late = state.targets.iter().filter(|(id, t)| {
+        !state.settled.contains_key(*id) && settle::age_days(t.end_session, now) > 3
+    });
+    late.map(|(id, _)| id.clone()).collect()
 }
 
 #[cfg(test)]

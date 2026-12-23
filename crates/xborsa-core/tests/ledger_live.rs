@@ -63,7 +63,10 @@ fn register(l: &Ledger, deadline: Timestamp, ids: &[&str]) {
     let due = deadline + 720.hours();
     let targets: Vec<Value> = ids
         .iter()
-        .map(|id| json!({"forecast_id": id, "deadline": deadline, "settle_due": due}))
+        .map(|id| {
+            json!({"forecast_id": id, "asset": "SP500", "base_session": "2026-12-11",
+                "end_session": "2026-12-18", "deadline": deadline, "settle_due": due})
+        })
         .collect();
     let matrix: Vec<Value> = ids.iter().map(|id| json!([id, "m"])).collect();
     let pem = public_pem(l.signing_key().unwrap().verifying_key()).unwrap();
@@ -75,7 +78,7 @@ fn register(l: &Ledger, deadline: Timestamp, ids: &[&str]) {
 }
 
 fn forecast(id: &str, p: f64) -> Value {
-    json!({"series": "test", "items": [{"forecast_id": id, "p_up": {"m": p}}]})
+    json!({"series": "test", "items": [{"forecast_id": id, "p0": 0.5, "p_up": {"m": p}}]})
 }
 
 fn soon(secs: i64) -> Timestamp {

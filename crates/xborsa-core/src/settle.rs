@@ -1,12 +1,14 @@
 //! Sonuçlandırma: kaynak seçimi, skor, sanal bahis ve bunların yeniden hesabı.
 
+use std::path::Path;
+
 use anyhow::{Context, Result, bail, ensure};
 use jiff::{Timestamp, ToSpan, civil::Date};
 use serde_json::{Map, Value, json};
 
 use crate::{
     ledger::{CellState, Event, State, list_of, str_of},
-    stats,
+    stats, weekly,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,44 +177,82 @@ fn end_of(value: &Value) -> Result<(Date, f64)> {
     Ok((str_of(value, "date")?.parse()?, close))
 }
 
-/// Sonuç kalemlerini yeniden hesaplar ve hedefle karşılaştırır.
-pub fn audit(state: &State, ev: &Event) -> Result<()> {
+/// Olaydaki kaynak fiyatlarından, damga anındaki bekleme süresiyle kuralın verdiği sonuç.
+fn decided(
+    root: &Path,
+    state: &State,
+    item: &Value,
+    correction: bool,
+    stamped: Timestamp,
+) -> Result<Outcome> {
+    let t = &state.targets[str_of(item, "forecast_id")?];
+    let base = weekly::base_of(root, &t.asset, t.base_session)?;
+    let Some(end) = weekly::actual_session(root, &t.asset, t.end_session)? else {
+        return Ok(Outcome {
+            status: "void",
+            ends: None,
+        });
+    };
+    let sources = &item["sources"];
+    let closes = |name: &str| {
+        let pair = &sources[name]["closes"];
+        Some(Ends {
+            base: (base, pair[0].as_f64()?),
+            end: (end, pair[1].as_f64()?),
+        })
+    };
+    let age = age_days(t.end_session, stamped);
+    if correction {
+        let ends = Some(closes("official").context("düzeltmede resmî fiyat yok")?);
+        return Ok(Outcome {
+            status: "official",
+            ends,
+        });
+    }
+    let waiting = "bu kaynaklarla sonuç için henüz beklenmeliydi";
+    match t.asset.as_str() {
+        "SP500" => index_outcome(closes("yahoo"), closes("fred"), true, age).context(waiting),
+        "BIST100" => {
+            index_outcome(closes("isyatirim"), closes("yahoo"), false, age).context(waiting)
+        }
+        _ => {
+            let cnbc = |day: Date| sources[format!("cnbc-{day}")]["price"].as_f64();
+            let pair = (cnbc(base), cnbc(end));
+            commodity_outcome(closes("yahoo"), pair, closes("official"), age)
+        }
+    }
+}
+
+/// Sonucu olaydaki kaynaklardan ve kurallardan yeniden üretir.
+pub fn audit(root: &Path, state: &State, ev: &Event, stamped: Timestamp) -> Result<()> {
     if !matches!(ev.kind.as_str(), "settlement" | "correction") {
         return Ok(());
     }
     for item in list_of(ev.payload(), "items")? {
         let id = str_of(item, "forecast_id")?;
-        let target = state.targets.get(id).context("kayıtsız hedef")?;
+        ensure!(state.targets.contains_key(id), "kayıtsız hedef: {id}");
         let status = str_of(item, "status")?;
-        let known = [
-            "ok",
-            "single_source",
-            "secondary",
-            "official",
-            "unresolved",
-            "void",
-        ];
-        ensure!(known.contains(&status), "{id}: bilinmeyen durum {status}");
         let ends = if item.get("base").is_some() {
             let ends = Ends {
                 base: end_of(&item["base"])?,
                 end: end_of(&item["end"])?,
             };
-            // Olağanüstü kapanışta seans öne kayabilir, hiçbir zaman ileri kaymaz.
-            ensure!(
-                ends.base.0 <= target.base_session
-                    && ends.end.0 <= target.end_session
-                    && ends.end.0 > target.base_session,
-                "{id}: seans tarihleri kayıtla uyuşmuyor"
-            );
             Some(ends)
         } else {
             None
         };
-        if let Some(locked) = state.items.get(id).filter(|i| i.get("base").is_some()) {
+        let correction = ev.kind == "correction";
+        let rule =
+            decided(root, state, item, correction, stamped).with_context(|| id.to_owned())?;
+        ensure!(
+            (status, ends) == (rule.status, rule.ends),
+            "{id}: kaynaklar ve kurallar {rule:?} veriyor, defterde {status} {ends:?}"
+        );
+        if status != "void" {
+            let contract = weekly::settlement_contract(root, state, id)?;
             ensure!(
-                item["contract"] == locked["contract"],
-                "{id}: kontrat değişmiş"
+                item["contract"].as_str() == contract.as_deref(),
+                "{id}: kontrat kurala uymuyor"
             );
         }
         for (key, value) in scores(state, id, status, ends)? {

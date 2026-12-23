@@ -217,7 +217,7 @@ mod tests {
             [false, true, true]
         );
         let b = &rows[1].x;
-        assert_eq!(b[6], 3f64.ln());
+        assert!((b[6] - 3f64.ln()).abs() < 1e-12);
         assert!((b[7] - (3f64.ln() - 2f64.ln())).abs() < 1e-12);
         assert!((b[9] - 0.05).abs() < 1e-12);
         assert!((b[10] - 1.3 / 2f64.sqrt()).abs() < 1e-12);

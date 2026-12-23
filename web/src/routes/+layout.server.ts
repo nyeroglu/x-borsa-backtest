@@ -1,6 +1,7 @@
 import { live } from '#lib/server/data.ts';
 
 export const prerender = true;
+export const trailingSlash = 'always';
 
 export function load() {
 	const { fixture = false, generated_at, exit_code, unauditable, head, key_ids, counts } = live;

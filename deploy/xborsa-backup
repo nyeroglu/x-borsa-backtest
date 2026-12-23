@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# `private/` klasörünü age ile şifreleyip R2'ye yükler. Ayarlar: /etc/xborsa/backup.env
+set -euo pipefail
+
+: "${AGE_RECIPIENT:?boş}" "${R2_BUCKET:?boş}" "${R2_PREFIX:?boş}"
+
+repo=/opt/xborsa
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Çalışan işin yarım dosyası yedeğe girmesin.
+exec 9<"$repo/private"
+flock 9
+name="private-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.age"
+tar -C "$repo" -cz private | age -r "$AGE_RECIPIENT" -o "$work/$name"
+flock -u 9
+
+rclone copyto "$work/$name" "r2:$R2_BUCKET/$R2_PREFIX/$name"
+echo "yedeklendi: $R2_PREFIX/$name ($(stat -c %s "$work/$name") bayt)"

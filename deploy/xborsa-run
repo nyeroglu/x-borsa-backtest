@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Tek giriş noktası: xborsa-run <xborsa komutu ve seçenekleri>
+# Depoyu günceller, gerekiyorsa derler, eksik kanıtları tamamlar, sonra komutu çalıştırır.
+set -uo pipefail
+
+repo=/opt/xborsa
+state=/var/lib/xborsa
+credentials=/etc/xborsa/credentials
+
+if (($# == 0)); then
+    echo "kullanım: xborsa-run <komut> [seçenekler]" >&2
+    exit 64
+fi
+
+if ((EUID == 0)); then
+    exec systemd-run --quiet --pipe --wait --collect --uid=xborsa --gid=xborsa \
+        --working-directory="$repo" -p UMask=0077 \
+        -p LoadCredential="x-bearer:$credentials/x-bearer" \
+        -p LoadCredential="gemini:$credentials/gemini" \
+        -p LoadCredential="youtube:$credentials/youtube" \
+        -p 'SetCredential=x-bearer:\n' -p 'SetCredential=gemini:\n' -p 'SetCredential=youtube:\n' \
+        /usr/local/bin/xborsa-run "$@"
+fi
+
+cd "$repo" || exit 1
+mkdir -p -m 700 private
+exec 9<private
+flock 9
+
+sources() {
+    git rev-parse "$1:crates" "$1:Cargo.lock" "$1:Cargo.toml" "$1:rust-toolchain.toml"
+}
+
+build() {
+    local src=$state/build/src
+    rm -rf "$src" && mkdir -p "$src" "$state/bin" || return 1
+    # -m: dosyalar yeni tarih alır; yoksa cargo eski derlemeyi güncel sayabilir.
+    git archive "$1" crates Cargo.lock Cargo.toml rust-toolchain.toml | tar -xm -C "$src" || return 1
+    (cd "$src" && CARGO_TARGET_DIR=$state/build/target \
+        timeout 30m cargo build --release --locked --quiet -p xborsa-cli) || return 1
+    install -m 755 "$state/build/target/release/xborsa" "$state/bin/xborsa.new" \
+        && mv "$state/bin/xborsa.new" "$state/bin/xborsa" \
+        && sources "$1" >"$state/bin/sources"
+}
+
+is_built() {
+    [[ -x $state/bin/xborsa && $(sources "$1") == "$(cat "$state/bin/sources" 2>/dev/null)" ]]
+}
+
+# `git pull --ff-only` ile aynı, arada derleme var. Yeni kod önce derlenir, sonra alınır: olaydaki `code_commit` her zaman çalışan koddur.
+update() {
+    git fetch --quiet origin main || return 1
+    if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+        is_built HEAD || build HEAD
+        return
+    fi
+    git merge-base --is-ancestor HEAD FETCH_HEAD || return 1
+    is_built FETCH_HEAD || build FETCH_HEAD || return 1
+    git merge --ff-only --quiet FETCH_HEAD
+}
+
+xborsa() { "$state/bin/xborsa" --root "$repo" "$@"; }
+
+status=0
+if ! update; then
+    echo "UYARI: depo güncellenemedi, eldeki sürümle devam ediliyor" >&2
+    status=1
+    is_built HEAD || build HEAD || exit 1
+fi
+
+gemini_key=$(cat "${CREDENTIALS_DIRECTORY:-}/gemini" 2>/dev/null)
+if [[ -n $gemini_key ]]; then
+    export GEMINI_API_KEY=$gemini_key
+fi
+
+# Yarım olayı ve bekleyen push'u da tamamlar. Rekor için komuttan sonra bir kez daha denenir.
+xborsa backfill-rekor || status=1
+xborsa "$@" || status=$?
+xborsa backfill-rekor || status=1
+
+if git fetch --quiet origin main && ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+    echo "UYARI: GitHub'a gönderilmemiş kayıt var" >&2
+    status=1
+fi
+exit "$status"

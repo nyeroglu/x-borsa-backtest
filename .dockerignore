@@ -1,0 +1,5 @@
+# Yalnız derlemenin ihtiyacı olanlar; `private/`, `.git` ve defter imaja girmez.
+*
+!Cargo.toml
+!Cargo.lock
+!crates

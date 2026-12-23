@@ -1,0 +1,11 @@
+[Unit]
+Description=x-borsa-backtest: günlük sonuçlandırma
+
+[Timer]
+OnCalendar=*-*-* 12:00:00 UTC
+Persistent=true
+AccuracySec=1s
+Unit=xborsa@settle.service
+
+[Install]
+WantedBy=timers.target

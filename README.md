@@ -21,8 +21,17 @@ Gerekenler: Rust 1.99.1, `openssl` 3 veya üstü, `git`.
 ```sh
 git clone https://github.com/nyeroglu/x-borsa-backtest
 cd x-borsa-backtest
-cargo run --release -- verify --online
+cargo run --release -- verify --online --source
 ```
+
+`--source` kapanış fiyatlarını kaynaklarından yeniden indirip sonuçları baştan hesaplar. Rust kurmadan, Docker ile:
+
+```sh
+docker build -t xborsa .
+docker run --rm -v "$PWD:/repo:ro" xborsa verify --online --source
+```
+
+`demo-tamper` komutu defterin kopyasını üç şekilde bozar ve denetimin her birini yakaladığını gösterir. Tanık olarak kayıt yapmak için: [docs/tanik-rehberi.md](docs/tanik-rehberi.md).
 
 Çıkış kodu: `0` geçti, `1` hata var, `2` denetlenemedi (Rekor araması yanıt vermedi veya eksik yanıt verdi). `2` geçti sayılmaz.
 
@@ -35,11 +44,19 @@ Komut şunları denetler: olay sırası ve zincir, imzalar, zaman damgalarının
 | Seri | Plan | Son an |
 |---|---|---|
 | Noel Baba rallisi 2026 | [docs/analysis-plan-santa.md](docs/analysis-plan-santa.md) | 24 Aralık 2026 17:00 TSİ |
+| 2027 haftalık serisi (kayıttan önce taslak) | [docs/analysis-plan-weekly.md](docs/analysis-plan-weekly.md) | Her hafta pazartesi 00:00 TSİ |
+
+Haftalık seride 2 endeks ve 15 emtia için 52 hafta boyunca basit fiyat modelleri, X gönderi sayımı ekli model ve üç yapay zekâ modeli karşılaştırılır.
+
+## Geriye dönük test
+
+StockNet verisinde (2014–2015, 87 hisse) X metinleri yön tahminini iyileştirmedi: Brier 0,24991 yerine 0,24993, p = 0,56. İşlem maliyeti eklenince bütün modeller zarar etti. Sonuç `results/stocknet.json` dosyasındadır. Önceden imzalanmış tahmin değildir.
 
 ## Dosyalar
 
 - `ledger/events/NNNNNN-<tür>/`: `event.json` (olay), `event.sig` (ECDSA P-256 imzası), `*.tsq` ve `*.tsr` (RFC 3161 damga isteği ve yanıtı), `rekor.json` (Rekor kaydı).
 - `ledger/trust/`: DigiCert ve freeTSA kök sertifikaları, Rekor günlüğünün açık anahtarı. Özetleri kayıt olayındadır.
+- `crates/xborsa-core`, `crates/xborsa-cli`: tahmin, kayıt, denetim. `crates/xborsa-retro`: StockNet testi. `web/`: site. `deploy/`: sunucu.
 - `configs/`, `docs/`: kayıttan önce sabitlenen yapılandırma ve analiz planları.
 
 ## Sınırlar
@@ -52,6 +69,6 @@ Komut şunları denetler: olay sırası ve zincir, imzalar, zaman damgalarının
 
 ## Kaynaklar
 
-Yahoo Finance (`^GSPC`, `XU100.IS`), İş Yatırım (`XU100`), FRED (`SP500`). Ham yanıtlar depoda yayımlanmaz, özetleri kayıt olayındadır.
+Yahoo Finance, İş Yatırım (`XU100`), FRED (`SP500`), CNBC (yalnız denetim), X gönderi sayımları. Ham yanıtlar depoda yayımlanmaz, özetleri kayıt olayındadır.
 
 Kod MIT lisanslıdır.

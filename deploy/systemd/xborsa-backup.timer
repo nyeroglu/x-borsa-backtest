@@ -1,0 +1,11 @@
+[Unit]
+Description=x-borsa-backtest: private/ yedeği
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+AccuracySec=1s
+Unit=xborsa-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,42 @@
+[Unit]
+Description=x-borsa-backtest: %i
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=xborsa
+Group=xborsa
+WorkingDirectory=/opt/xborsa
+# İşler aynı kilidi bekler; süre bekleme dahildir.
+ExecStart=/usr/local/bin/xborsa-run %i
+TimeoutStartSec=2h
+# SetCredential boş (tek satır sonu) varsayılandır: dosya yoksa da iş başlar.
+LoadCredential=x-bearer:/etc/xborsa/credentials/x-bearer
+LoadCredential=gemini:/etc/xborsa/credentials/gemini
+LoadCredential=youtube:/etc/xborsa/credentials/youtube
+SetCredential=x-bearer:\n
+SetCredential=gemini:\n
+SetCredential=youtube:\n
+
+UMask=0077
+ProtectSystem=strict
+# Servis kullanıcısının evi (omp girişi, deploy key, derleme) /var/lib/xborsa altındadır.
+ReadWritePaths=/opt/xborsa /var/lib/xborsa
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# MemoryDenyWriteExecute kullanılmaz: omp'nin JavaScript motoru çalışırken kod üretir.

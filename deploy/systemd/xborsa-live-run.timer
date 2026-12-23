@@ -1,0 +1,13 @@
+[Unit]
+Description=x-borsa-backtest: pazar tahminleri
+
+[Timer]
+OnCalendar=Sun *-*-* 09:00:00 UTC
+OnCalendar=Sun *-*-* 15:00:00 UTC
+OnCalendar=Sun *-*-* 19:30:00 UTC
+Persistent=true
+AccuracySec=1s
+Unit=xborsa@live-run.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,761 @@
+{
+ "model": "ProsusAI/finbert",
+ "revision": "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031",
+ "max_length": 128,
+ "labels": [
+  "positive",
+  "negative",
+  "neutral"
+ ],
+ "produced_with": {
+  "transformers": "5.27.1",
+  "torch": "2.16.0+cpu",
+  "python": "3.12.16",
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "tokenizer": "BertTokenizer"
+ },
+ "items": [
+  {
+   "text": "Shares of the company surged 12% after record quarterly earnings.",
+   "input_ids": [
+    101,
+    6661,
+    1997,
+    1996,
+    2194,
+    18852,
+    2260,
+    1003,
+    2044,
+    2501,
+    12174,
+    16565,
+    1012,
+    102
+   ],
+   "logits": [
+    2.042935609817505,
+    -1.7561070919036865,
+    -1.5415401458740234
+   ],
+   "probabilities": [
+    0.9522508931887199,
+    0.021322990175858883,
+    0.026426116635421125
+   ]
+  },
+  {
+   "text": "The retailer cut its full-year guidance and warned of falling demand.",
+   "input_ids": [
+    101,
+    1996,
+    20196,
+    3013,
+    2049,
+    2440,
+    1011,
+    2095,
+    8606,
+    1998,
+    7420,
+    1997,
+    4634,
+    5157,
+    1012,
+    102
+   ],
+   "logits": [
+    -1.809587001800537,
+    3.0082223415374756,
+    -0.7433151602745056
+   ],
+   "probabilities": [
+    0.007837091703782667,
+    0.9693998345405253,
+    0.022763073755692035
+   ]
+  },
+  {
+   "text": "The board will meet on Tuesday to review the agenda.",
+   "input_ids": [
+    101,
+    1996,
+    2604,
+    2097,
+    3113,
+    2006,
+    9857,
+    2000,
+    3319,
+    1996,
+    11376,
+    1012,
+    102
+   ],
+   "logits": [
+    -1.3126300573349,
+    -0.2806275188922882,
+    2.461266040802002
+   ],
+   "probabilities": [
+    0.021116609037885647,
+    0.05926757896904675,
+    0.9196158119930676
+   ]
+  },
+  {
+   "text": "$ABC breaking out to new highs, strong volume! http://t.co/abc123",
+   "input_ids": [
+    101,
+    1002,
+    5925,
+    4911,
+    2041,
+    2000,
+    2047,
+    26836,
+    1010,
+    2844,
+    3872,
+    999,
+    8299,
+    1024,
+    1013,
+    1013,
+    1056,
+    1012,
+    2522,
+    1013,
+    5925,
+    12521,
+    2509,
+    102
+   ],
+   "logits": [
+    1.6275207996368408,
+    -2.515760898590088,
+    0.35139861702919006
+   ],
+   "probabilities": [
+    0.7722077759261092,
+    0.012255464943995046,
+    0.2155367591298957
+   ]
+  },
+  {
+   "text": "RT @trader_x: $XYZ downgraded to sell, price target slashed to $14",
+   "input_ids": [
+    101,
+    19387,
+    1030,
+    17667,
+    1035,
+    1060,
+    1024,
+    1002,
+    1060,
+    2100,
+    2480,
+    2091,
+    24170,
+    2094,
+    2000,
+    5271,
+    1010,
+    3976,
+    4539,
+    23587,
+    2000,
+    1002,
+    2403,
+    102
+   ],
+   "logits": [
+    -0.8119062185287476,
+    2.20110821723938,
+    -1.5935226678848267
+   ],
+   "probabilities": [
+    0.04585827992568753,
+    0.9331539619706579,
+    0.020987758103654563
+   ]
+  },
+  {
+   "text": "Operating profit rose to EUR 13.1 mn from EUR 8.7 mn a year earlier.",
+   "input_ids": [
+    101,
+    4082,
+    5618,
+    3123,
+    2000,
+    7327,
+    2099,
+    2410,
+    1012,
+    1015,
+    24098,
+    2013,
+    7327,
+    2099,
+    1022,
+    1012,
+    1021,
+    24098,
+    1037,
+    2095,
+    3041,
+    1012,
+    102
+   ],
+   "logits": [
+    2.0501325130462646,
+    -1.5383286476135254,
+    -1.736732006072998
+   ],
+   "probabilities": [
+    0.9521022188982008,
+    0.02631689796818805,
+    0.021580883133611048
+   ]
+  },
+  {
+   "text": "Net loss widened as costs climbed faster than revenue.",
+   "input_ids": [
+    101,
+    5658,
+    3279,
+    8723,
+    2004,
+    5366,
+    6589,
+    5514,
+    2084,
+    6599,
+    1012,
+    102
+   ],
+   "logits": [
+    2.0399415493011475,
+    -1.2059963941574097,
+    -1.8515468835830688
+   ],
+   "probabilities": [
+    0.9439777805515556,
+    0.03675097238845569,
+    0.019271247059988762
+   ]
+  },
+  {
+   "text": "$DEF $GHI $JKL watchlist for tomorrow",
+   "input_ids": [
+    101,
+    1002,
+    13366,
+    1002,
+    1043,
+    4048,
+    1002,
+    1046,
+    2243,
+    2140,
+    3422,
+    9863,
+    2005,
+    4826,
+    102
+   ],
+   "logits": [
+    -0.289694219827652,
+    -0.976253867149353,
+    1.8774727582931519
+   ],
+   "probabilities": [
+    0.09768666848673944,
+    0.049166153454897416,
+    0.8531471780583633
+   ]
+  },
+  {
+   "text": "Analysts expect flat growth next quarter.",
+   "input_ids": [
+    101,
+    18288,
+    5987,
+    4257,
+    3930,
+    2279,
+    4284,
+    1012,
+    102
+   ],
+   "logits": [
+    -0.8282949924468994,
+    2.4512977600097656,
+    -1.6811165809631348
+   ],
+   "probabilities": [
+    0.03572556143139464,
+    0.9490478240705257,
+    0.015226614498079622
+   ]
+  },
+  {
+   "text": "The firm filed for bankruptcy protection on Friday.",
+   "input_ids": [
+    101,
+    1996,
+    3813,
+    6406,
+    2005,
+    10528,
+    3860,
+    2006,
+    5958,
+    1012,
+    102
+   ],
+   "logits": [
+    -1.6923078298568726,
+    1.7962738275527954,
+    1.1307027339935303
+   ],
+   "probabilities": [
+    0.01977577689442859,
+    0.64744863159878,
+    0.3327755915067916
+   ]
+  },
+  {
+   "text": "Dividend increased for the tenth consecutive year &amp; buyback extended",
+   "input_ids": [
+    101,
+    11443,
+    4859,
+    3445,
+    2005,
+    1996,
+    7891,
+    5486,
+    2095,
+    1004,
+    23713,
+    1025,
+    4965,
+    5963,
+    3668,
+    102
+   ],
+   "logits": [
+    2.0293030738830566,
+    -1.833431601524353,
+    -1.410680890083313
+   ],
+   "probabilities": [
+    0.9495993826033129,
+    0.019951523727206006,
+    0.03044909366948115
+   ]
+  },
+  {
+   "text": "Café Société naïve résumé: ventes en hausse de 5 %",
+   "input_ids": [
+    101,
+    7668,
+    18341,
+    15743,
+    13746,
+    1024,
+    18834,
+    2229,
+    4372,
+    5292,
+    17854,
+    2063,
+    2139,
+    1019,
+    1003,
+    102
+   ],
+   "logits": [
+    -0.38602837920188904,
+    -1.4297301769256592,
+    2.257075071334839
+   ],
+   "probabilities": [
+    0.06489752075738091,
+    0.022853576463705876,
+    0.9122489027789132
+   ]
+  },
+  {
+   "text": "BUY BUY BUY!!! THIS STOCK IS GOING TO THE MOON 🚀🚀",
+   "input_ids": [
+    101,
+    4965,
+    4965,
+    4965,
+    999,
+    999,
+    999,
+    2023,
+    4518,
+    2003,
+    2183,
+    2000,
+    1996,
+    4231,
+    100,
+    102
+   ],
+   "logits": [
+    -1.0682576894760132,
+    -0.2068101018667221,
+    2.19191312789917
+   ],
+   "probabilities": [
+    0.03398982263703348,
+    0.08043977221891169,
+    0.8855704051440548
+   ]
+  },
+  {
+   "text": "株価は上昇した after strong results",
+   "input_ids": [
+    101,
+    100,
+    100,
+    1672,
+    1742,
+    100,
+    1657,
+    30187,
+    2044,
+    2844,
+    3463,
+    102
+   ],
+   "logits": [
+    1.2559878826141357,
+    -0.6565166115760803,
+    -1.4152710437774658
+   ],
+   "probabilities": [
+    0.8217770383522786,
+    0.12138467331522301,
+    0.05683828833249837
+   ]
+  },
+  {
+   "text": "Regulators opened an investigation into the bank's accounting practices.",
+   "input_ids": [
+    101,
+    25644,
+    2441,
+    2019,
+    4812,
+    2046,
+    1996,
+    2924,
+    1005,
+    1055,
+    9529,
+    6078,
+    1012,
+    102
+   ],
+   "logits": [
+    -1.5454692840576172,
+    1.9555177688598633,
+    0.7227298021316528
+   ],
+   "probabilities": [
+    0.022825766150045477,
+    0.7566320297525897,
+    0.22054220409736475
+   ]
+  },
+  {
+   "text": "ok",
+   "input_ids": [
+    101,
+    7929,
+    102
+   ],
+   "logits": [
+    -0.5946601033210754,
+    -0.7226032018661499,
+    2.2122609615325928
+   ],
+   "probabilities": [
+    0.05423358347879011,
+    0.04772031696514906,
+    0.898046099556061
+   ]
+  },
+  {
+   "text": "Oil prices steady; $OIL unchanged at 97.42\nmore soon...",
+   "input_ids": [
+    101,
+    3514,
+    7597,
+    6706,
+    1025,
+    1002,
+    3514,
+    15704,
+    2012,
+    5989,
+    1012,
+    4413,
+    2062,
+    2574,
+    1012,
+    1012,
+    1012,
+    102
+   ],
+   "logits": [
+    0.06567204743623734,
+    -1.3591214418411255,
+    1.0976040363311768
+   ],
+   "probabilities": [
+    0.24709412187508817,
+    0.059440501353497946,
+    0.6934653767714138
+   ]
+  },
+  {
+   "text": "Şirketin kârı geçen yıla göre arttı, İstanbul'da hisse yükseldi.",
+   "input_ids": [
+    101,
+    2909,
+    3489,
+    7629,
+    10556,
+    2099,
+    11722,
+    16216,
+    27524,
+    1061,
+    11722,
+    2721,
+    13638,
+    2396,
+    2102,
+    11722,
+    1010,
+    9960,
+    1005,
+    4830,
+    19074,
+    2063,
+    9805,
+    5705,
+    14273,
+    2072,
+    1012,
+    102
+   ],
+   "logits": [
+    0.056901171803474426,
+    -1.920118808746338,
+    2.163931369781494
+   ],
+   "probabilities": [
+    0.10681177940012045,
+    0.01479143406621636,
+    0.878396786533663
+   ]
+  },
+  {
+   "text": "Short interest in #biotech names hit a 52-week low, puts expiring worthless @ $30/$32.5",
+   "input_ids": [
+    101,
+    2460,
+    3037,
+    1999,
+    1001,
+    16012,
+    15007,
+    3415,
+    2718,
+    1037,
+    4720,
+    1011,
+    2733,
+    2659,
+    1010,
+    8509,
+    4654,
+    8197,
+    4892,
+    22692,
+    1030,
+    1002,
+    2382,
+    1013,
+    1002,
+    3590,
+    1012,
+    1019,
+    102
+   ],
+   "logits": [
+    -0.47828924655914307,
+    1.4187685251235962,
+    -1.0017286539077759
+   ],
+   "probabilities": [
+    0.12108397493101465,
+    0.8071762809560459,
+    0.07173974411293942
+   ]
+  },
+  {
+   "text": "The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs. The company reported higher revenue but margins declined because of currency effects and rising input costs.",
+   "input_ids": [
+    101,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    6430,
+    2138,
+    1997,
+    9598,
+    3896,
+    1998,
+    4803,
+    7953,
+    5366,
+    1012,
+    1996,
+    2194,
+    2988,
+    3020,
+    6599,
+    2021,
+    17034,
+    102
+   ],
+   "logits": [
+    -0.5712848901748657,
+    1.4842628240585327,
+    -0.9537673592567444
+   ],
+   "probabilities": [
+    0.10533766144939513,
+    0.8228045832051565,
+    0.07185775534544839
+   ]
+  }
+ ]
+}

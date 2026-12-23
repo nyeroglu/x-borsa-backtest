@@ -1,0 +1,77 @@
+{
+  "timeout_seconds": 480,
+  "slots": {
+    "llm_claude": {
+      "provider": "anthropic",
+      "model": "claude-opus-5-6",
+      "argv": [
+        "omp",
+        "-p",
+        "--mode",
+        "json",
+        "--model",
+        "anthropic/claude-opus-5-6",
+        "--thinking",
+        "high",
+        "--no-tools",
+        "--no-session",
+        "--no-context-files",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-title",
+        "--system-prompt",
+        "You are a probability forecaster. Answer with the requested JSON object only."
+      ]
+    },
+    "llm_gpt": {
+      "provider": "openai-codex",
+      "model": "gpt-6.3-astra",
+      "argv": [
+        "omp",
+        "-p",
+        "--mode",
+        "json",
+        "--model",
+        "openai-codex/gpt-6.3-astra",
+        "--thinking",
+        "high",
+        "--no-tools",
+        "--no-session",
+        "--no-context-files",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-title",
+        "--system-prompt",
+        "You are a probability forecaster. Answer with the requested JSON object only."
+      ]
+    },
+    "llm_gemini": {
+      "provider": "google",
+      "model": "gemini-4-argon",
+      "argv": [
+        "omp",
+        "-p",
+        "--mode",
+        "json",
+        "--model",
+        "google/gemini-4-argon",
+        "--thinking",
+        "high",
+        "--no-tools",
+        "--no-session",
+        "--no-context-files",
+        "--no-skills",
+        "--no-rules",
+        "--no-extensions",
+        "--no-lsp",
+        "--no-title",
+        "--system-prompt",
+        "You are a probability forecaster. Answer with the requested JSON object only."
+      ]
+    }
+  }
+}

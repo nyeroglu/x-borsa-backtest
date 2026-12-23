@@ -1,0 +1,32 @@
+{
+  "stocknet": {
+    "repo": "https://github.com/yumoxu/stocknet-dataset.git",
+    "commit": "330708b5ddc359961078bef469f43f48992fd6e4",
+    "license": "MIT",
+    "price_manifest_sha256": "85aa60519b92c1cdf574b8870ca599a5e75c0fb47c40f75bcd8ee2a773378c3c",
+    "tweet_manifest_sha256": "6f446eef0f00c8405934eeb1b52d7b25bc5d605dc67ac1a4681305a6ebb8b295"
+  },
+  "finbert": {
+    "repo": "ProsusAI/finbert",
+    "revision": "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031",
+    "license": "CC BY-NC-SA",
+    "max_length": 128,
+    "files": {
+      "config.json": "f6449ddda85eb726207a40be59c0cd3bd4b142ccb27298d5e45f9ae3396b1abe",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+      "model.safetensors": "e5897858ff819aad7629b96ce521ae5477952d03634ef5dd30ed2d76357a9f00"
+    }
+  },
+  "panel": {
+    "first_day": "2014-02-03",
+    "last_day": "2015-12-30",
+    "decision_time": "09:00:00",
+    "test_year": 2015,
+    "validation_months": 2
+  },
+  "alphas": [100.0, 10.0, 1.0],
+  "portfolio": { "fraction": 0.2, "cost_bp": [0.0, 10.0] },
+  "hac_lag": 5,
+  "bootstrap": { "block_days": 10, "repeats": 2000 },
+  "seed": 42
+}

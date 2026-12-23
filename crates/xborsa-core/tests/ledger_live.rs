@@ -94,13 +94,13 @@ fn copy(root: &Path) -> (TempDir, PathBuf) {
 }
 
 fn offline(root: &Path) -> Report {
-    verify::run(root, None, Timestamp::now())
+    verify::run(root, None, false, Timestamp::now()).report
 }
 
 /// Arama dizini yeni kaydı gecikmeli gösterebilir; yalnız "denetlenemedi" beklenir.
 fn online(root: &Path) -> Report {
     for _ in 0..10 {
-        let r = verify::run(root, Some(rekor::DEFAULT_URL), Timestamp::now());
+        let r = verify::run(root, Some(rekor::DEFAULT_URL), false, Timestamp::now()).report;
         if r.exit_code() != 2 {
             return r;
         }

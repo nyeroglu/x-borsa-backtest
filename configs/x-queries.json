@@ -1,0 +1,32 @@
+[
+  {
+    "market": "US",
+    "kind": "total",
+    "query": "($SPY OR $SPX OR \"S&P 500\" OR #SP500) lang:en -is:retweet"
+  },
+  {
+    "market": "US",
+    "kind": "bull",
+    "query": "($SPY OR $SPX OR \"S&P 500\" OR #SP500) lang:en -is:retweet (bullish OR rally OR buy OR calls OR long OR breakout)"
+  },
+  {
+    "market": "US",
+    "kind": "bear",
+    "query": "($SPY OR $SPX OR \"S&P 500\" OR #SP500) lang:en -is:retweet (bearish OR crash OR sell OR puts OR short OR recession OR selloff)"
+  },
+  {
+    "market": "TR",
+    "kind": "total",
+    "query": "(#BIST100 OR #XU100 OR #borsaistanbul OR \"BIST 100\" OR \"borsa istanbul\" OR bist100 OR xu100) lang:tr -is:retweet"
+  },
+  {
+    "market": "TR",
+    "kind": "bull",
+    "query": "(#BIST100 OR #XU100 OR #borsaistanbul OR \"BIST 100\" OR \"borsa istanbul\" OR bist100 OR xu100) lang:tr -is:retweet (yükseliş OR yükselir OR yükselecek OR alım OR ralli OR tavan OR rekor OR hedef)"
+  },
+  {
+    "market": "TR",
+    "kind": "bear",
+    "query": "(#BIST100 OR #XU100 OR #borsaistanbul OR \"BIST 100\" OR \"borsa istanbul\" OR bist100 OR xu100) lang:tr -is:retweet (düşüş OR düşer OR düşecek OR satış OR çöküş OR taban OR zarar OR kayıp)"
+  }
+]

@@ -1,0 +1,128 @@
+{
+  "first_monday": "2027-01-04",
+  "last_published": "2027-12-12",
+  "last_maturity": "2027-12-31",
+  "history_year": 2026,
+  "timezone": "Europe/Istanbul",
+  "title_roots": ["dolar", "altın", "gümüş", "borsa", "bist", "petrol", "bitcoin", "piyasa", "döviz"],
+  "longer_than_seconds": 180,
+  "lock_hours": 48,
+  "coding_days": 14,
+  "duplicate_days": 7,
+  "consistency_days": 30,
+  "same_maturity_days": 7,
+  "min_scored": 20,
+  "second_coder_one_in": 5,
+  "match_seconds": 60,
+  "slots": ["llm_claude", "llm_gpt", "llm_gemini"],
+  "names": {
+    "BIST100": "BIST 100 index (TRY)",
+    "SP500": "S&P 500 index",
+    "USDTRY": "US dollar / Turkish lira exchange rate",
+    "XAU_OZ": "Gold futures, USD per troy ounce",
+    "XAU_GRAM": "Gold, TRY per gram (futures ounce price x USD/TRY / 31.1034768)",
+    "XAG_OZ": "Silver futures, USD per troy ounce",
+    "XAG_GRAM": "Silver, TRY per gram (futures ounce price x USD/TRY / 31.1034768)",
+    "BRENT": "Brent crude oil futures, USD per barrel",
+    "WTI": "WTI crude oil futures, USD per barrel",
+    "BTC": "Bitcoin, USD (daily close at 00:00 UTC)"
+  },
+  "fx_closed": ["2026-12-25", "2027-01-01"],
+  "sources": {
+    "BIST100": { "calendar": "BIST", "timezone": "Europe/Istanbul", "close_from": "18:00:00", "close_to": "18:10:00" },
+    "SP500": { "calendar": "NYSE", "timezone": "America/New_York", "close_from": "16:00:00", "close_to": "16:15:00" },
+    "GC": { "calendar": "CME", "timezone": "America/New_York", "close_from": "13:30:00", "close_to": "17:00:00" },
+    "SI": { "calendar": "CME", "timezone": "America/New_York", "close_from": "13:25:00", "close_to": "17:00:00" },
+    "CL": { "calendar": "CME", "timezone": "America/New_York", "close_from": "14:30:00", "close_to": "17:00:00" },
+    "BZ": { "calendar": "CME", "timezone": "America/New_York", "close_from": "14:30:00", "close_to": "17:00:00" },
+    "USDTRY": { "calendar": "FX", "timezone": "Europe/London", "close_from": "21:00:00", "close_to": "23:59:59" },
+    "BTC": { "calendar": "DAILY", "timezone": "UTC", "close_from": "23:59:59", "close_to": "23:59:59" }
+  },
+  "extract": {
+    "model": "gemini-4-argon",
+    "prompt": "Watch the whole video. It was published at {published}. List every statement made by {person} about the future price of one of these assets: {assets}.\nRules:\n- One entry per asset and per maturity. Do not merge, infer or add views that are not said.\n- by_expert is true only if {person} says it as their own view. quoted is true if they report someone else's view.\n- conditional is true if the statement depends on another event (\"if ... then\").\n- kind: direction (will rise or fall), level_end (price at the maturity), level_within (price reached at any time until the maturity).\n- direction: up or down for kind direction, otherwise null. level: the number said for the two level kinds, otherwise null.\n- maturity: the last calendar day of the period said, as YYYY-MM-DD (\"by year end\" is December 31). null if no date or period is said.\n- asset: null if the asset is not in the list.\n- at_seconds: when the statement starts. quote: the original words, at most 200 characters.\nReply with JSON only. If there is no such statement, return an empty list.",
+    "schema": {
+      "type": "OBJECT",
+      "required": [
+        "claims"
+      ],
+      "properties": {
+        "claims": {
+          "type": "ARRAY",
+          "items": {
+            "type": "OBJECT",
+            "required": [
+              "asset",
+              "kind",
+              "direction",
+              "level",
+              "maturity",
+              "conditional",
+              "quoted",
+              "by_expert",
+              "at_seconds",
+              "quote"
+            ],
+            "properties": {
+              "asset": {
+                "type": "STRING",
+                "enum": [
+                  "BIST100",
+                  "SP500",
+                  "USDTRY",
+                  "XAU_OZ",
+                  "XAU_GRAM",
+                  "XAG_OZ",
+                  "XAG_GRAM",
+                  "BRENT",
+                  "WTI",
+                  "BTC"
+                ],
+                "nullable": true
+              },
+              "kind": {
+                "type": "STRING",
+                "enum": [
+                  "direction",
+                  "level_end",
+                  "level_within"
+                ]
+              },
+              "direction": {
+                "type": "STRING",
+                "enum": [
+                  "up",
+                  "down"
+                ],
+                "nullable": true
+              },
+              "level": {
+                "type": "NUMBER",
+                "nullable": true
+              },
+              "maturity": {
+                "type": "STRING",
+                "nullable": true
+              },
+              "conditional": {
+                "type": "BOOLEAN"
+              },
+              "quoted": {
+                "type": "BOOLEAN"
+              },
+              "by_expert": {
+                "type": "BOOLEAN"
+              },
+              "at_seconds": {
+                "type": "INTEGER"
+              },
+              "quote": {
+                "type": "STRING"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

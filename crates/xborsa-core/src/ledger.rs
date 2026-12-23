@@ -11,7 +11,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use jiff::{Timestamp, Unit};
+use jiff::{Timestamp, Unit, civil::Date};
 use p256::{
     SecretKey,
     ecdsa::{
@@ -23,7 +23,7 @@ use p256::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{rekor, tsa, verify::evidence};
+use crate::{experts::Book, rekor, tsa, verify::evidence};
 
 pub const SCHEMA: u64 = 1;
 const ZERO: &str = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -59,7 +59,7 @@ pub fn str_of<'a>(value: &'a Value, field: &str) -> Result<&'a str> {
         .with_context(|| format!("`{field}` metni yok"))
 }
 
-fn time_of(value: &Value, field: &str) -> Result<Timestamp> {
+pub fn time_of(value: &Value, field: &str) -> Result<Timestamp> {
     Ok(str_of(value, field)?.parse()?)
 }
 
@@ -139,13 +139,30 @@ impl Event {
 }
 
 pub struct Target {
+    pub series: String,
+    pub asset: String,
+    pub base_session: Date,
+    pub end_session: Date,
     pub deadline: Timestamp,
     pub settle_due: Timestamp,
+    /// Sanal bahsi belirleyen tahminci.
+    pub official: String,
 }
 
 pub enum CellState {
-    Forecast { seq: u64 },
+    Forecast { seq: u64, p: f64, p0: f64 },
     Missed { seq: u64 },
+}
+
+pub struct Settled {
+    pub seq: u64,
+    pub item: Value,
+}
+
+struct ModelChange {
+    slot: String,
+    model: String,
+    effective: String,
 }
 
 /// Olaylar sırayla uygulanarak oluşur; ekleme ve doğrulama aynı kuralları kullanır.
@@ -158,6 +175,14 @@ pub struct State {
     pub targets: BTreeMap<String, Target>,
     pub matrix: BTreeSet<Cell>,
     pub cells: BTreeMap<Cell, CellState>,
+    /// Hedefin ilk yayımlanan kalemi; kontrat, baz ve `p0` burada kilitlenir.
+    pub items: BTreeMap<String, Value>,
+    pub settled: BTreeMap<String, Settled>,
+    pub corrected: usize,
+    pub errata: Vec<String>,
+    pub experts: Book,
+    active: String,
+    models: Vec<ModelChange>,
 }
 
 impl State {
@@ -179,8 +204,14 @@ impl State {
         if ev.seq == 1 {
             ensure!(ev.kind == "registration", "ilk olay `registration` olmalı");
             let key = VerifyingKey::from_public_key_pem(str_of(ev.payload(), "public_key_pem")?)?;
-            self.keys.insert(key_id(&key)?, key);
+            self.active = key_id(&key)?;
+            self.keys.insert(self.active.clone(), key);
         }
+        ensure!(
+            self.keys.contains_key(id),
+            "defterde tanımlı olmayan anahtar"
+        );
+        ensure!(id == self.active, "devredilmiş eski anahtarla imzalanmış");
         let key = self
             .keys
             .get(id)
@@ -189,22 +220,42 @@ impl State {
             .map_err(|_| anyhow!("imza geçersiz"))?;
         match ev.kind.as_str() {
             "registration" => self.register(ev.payload())?,
-            "forecast" | "missed" => {
-                let mut seen = BTreeSet::new();
-                for cell in ev.cells()? {
-                    ensure!(self.matrix.contains(&cell), "kayıtsız hücre: {cell:?}");
-                    ensure!(
-                        !self.cells.contains_key(&cell) && seen.insert(cell.clone()),
-                        "aynı hücreye ikinci kayıt: {cell:?}"
-                    );
+            "forecast" => {
+                self.claim(ev)?;
+                for item in list_of(ev.payload(), "items")? {
+                    self.publish(ev.seq, item)?;
                 }
-                for cell in seen {
-                    let state = match ev.kind.as_str() {
-                        "forecast" => CellState::Forecast { seq: ev.seq },
-                        _ => CellState::Missed { seq: ev.seq },
-                    };
-                    self.cells.insert(cell, state);
+            }
+            "missed" => {
+                for cell in self.claim(ev)? {
+                    self.cells.insert(cell, CellState::Missed { seq: ev.seq });
                 }
+            }
+            "settlement" => {
+                for item in list_of(ev.payload(), "items")? {
+                    let id = str_of(item, "forecast_id")?;
+                    ensure!(self.targets.contains_key(id), "kayıtsız hedef: {id}");
+                    ensure!(!self.settled.contains_key(id), "ikinci sonuç: {id}");
+                    self.settle(ev.seq, id, item);
+                }
+            }
+            "correction" => self.correct(ev)?,
+            "key_add" => {
+                let pem = str_of(ev.payload(), "public_key_pem")?;
+                let key = VerifyingKey::from_public_key_pem(pem)?;
+                self.active = key_id(&key)?;
+                ensure!(
+                    self.keys.insert(self.active.clone(), key).is_none(),
+                    "anahtar zaten tanımlı"
+                );
+            }
+            "model_change" => self.change_model(ev.payload())?,
+            "expert_sample" | "expert_lock" | "expert_coding" | "expert_settlement" => {
+                self.experts.apply(ev.seq, &ev.kind, ev.payload())?;
+            }
+            "evidence" | "witness" => {
+                str_of(ev.payload(), "sha256")?;
+                str_of(ev.payload(), "subject")?;
             }
             other => bail!("bilinmeyen olay türü: {other}"),
         }
@@ -219,26 +270,167 @@ impl State {
             self.series.insert(series.to_owned()),
             "seri zaten kayıtlı: {series}"
         );
+        let cells: Vec<Cell> = list_of(payload, "matrix")?
+            .iter()
+            .map(pair_of)
+            .collect::<Result<_>>()?;
         for target in list_of(payload, "targets")? {
             let id = str_of(target, "forecast_id")?;
+            let sole = || {
+                let mut who = cells.iter().filter(|c| c.0 == id).map(|c| c.1.clone());
+                who.next().filter(|_| who.next().is_none())
+            };
+            let official = target["official"].as_str().map(str::to_owned).or_else(sole);
             let entry = Target {
+                series: series.to_owned(),
+                asset: str_of(target, "asset")?.to_owned(),
+                base_session: str_of(target, "base_session")?.parse()?,
+                end_session: str_of(target, "end_session")?.parse()?,
                 deadline: time_of(target, "deadline")?,
                 settle_due: time_of(target, "settle_due")?,
+                official: official.with_context(|| format!("{id}: resmî tahminci yok"))?,
             };
             ensure!(
                 self.targets.insert(id.to_owned(), entry).is_none(),
                 "hedef iki kez kayıtlı: {id}"
             );
         }
-        for cell in list_of(payload, "matrix")? {
-            let cell = pair_of(cell)?;
+        for cell in cells {
             ensure!(
                 self.targets.contains_key(&cell.0),
                 "matriste hedefi olmayan hücre"
             );
             ensure!(self.matrix.insert(cell), "matriste yinelenen hücre");
         }
+        if let Some(models) = payload["models"].as_object() {
+            for (slot, model) in models {
+                self.models.push(ModelChange {
+                    slot: slot.clone(),
+                    model: model.as_str().context("model adı metin değil")?.to_owned(),
+                    effective: String::new(),
+                });
+            }
+        }
         Ok(())
+    }
+
+    /// Hücrelerin kayıtlı ve boş olduğunu denetler.
+    fn claim(&self, ev: &Event) -> Result<BTreeSet<Cell>> {
+        let mut seen = BTreeSet::new();
+        for cell in ev.cells()? {
+            ensure!(self.matrix.contains(&cell), "kayıtsız hücre: {cell:?}");
+            ensure!(
+                !self.cells.contains_key(&cell) && seen.insert(cell.clone()),
+                "aynı hücreye ikinci kayıt: {cell:?}"
+            );
+        }
+        Ok(seen)
+    }
+
+    fn publish(&mut self, seq: u64, item: &Value) -> Result<()> {
+        let id = str_of(item, "forecast_id")?;
+        let p0 = item["p0"].as_f64().context("`p0` yok")?;
+        ensure!(p0 > 0.0 && p0 < 1.0, "`p0` 0–1 dışında");
+        if let Some(first) = self.items.get(id) {
+            for field in ["contract", "base", "p0"] {
+                ensure!(
+                    first[field] == item[field],
+                    "{id}: `{field}` sonradan değişmiş"
+                );
+            }
+        } else {
+            self.items.insert(id.to_owned(), item.clone());
+        }
+        for (who, p) in item["p_up"].as_object().context("`p_up` yok")? {
+            if let Some(model) = self.model_for(who, id) {
+                ensure!(
+                    item["models"][who] == model,
+                    "{id}/{who}: kayıtlı model {model}"
+                );
+            }
+            let p = p.as_f64().context("olasılık sayı değil")?;
+            self.cells.insert(
+                (id.to_owned(), who.clone()),
+                CellState::Forecast { seq, p, p0 },
+            );
+        }
+        Ok(())
+    }
+
+    /// Hafta kimlikleri metin sırasıyla zaman sırasındadır (`weekly-2027-W01-GC`).
+    pub fn model_for(&self, slot: &str, forecast_id: &str) -> Option<&str> {
+        self.models
+            .iter()
+            .rfind(|m| m.slot == slot && m.effective.as_str() <= forecast_id)
+            .map(|m| m.model.as_str())
+    }
+
+    fn change_model(&mut self, payload: &Value) -> Result<()> {
+        let slot = str_of(payload, "forecaster")?;
+        let effective = str_of(payload, "effective_from")?;
+        let known = self.models.iter().any(|m| m.slot == slot);
+        ensure!(known, "kayıtlı olmayan AI tahmincisi: {slot}");
+        str_of(payload, "source")?;
+        str_of(payload, "source_sha256")?;
+        let late = self
+            .cells
+            .keys()
+            .any(|(id, who)| who == slot && id.as_str() >= effective);
+        ensure!(!late, "model değişikliği yayımlanmış haftaya uygulanamaz");
+        self.models.push(ModelChange {
+            slot: slot.to_owned(),
+            model: str_of(payload, "model")?.to_owned(),
+            effective: effective.to_owned(),
+        });
+        Ok(())
+    }
+
+    fn settle(&mut self, seq: u64, id: &str, item: &Value) {
+        let item = item.clone();
+        self.settled.insert(id.to_owned(), Settled { seq, item });
+    }
+
+    fn correct(&mut self, ev: &Event) -> Result<()> {
+        let payload = ev.payload();
+        let seq = payload["corrects_seq"]
+            .as_u64()
+            .context("`corrects_seq` yok")?;
+        str_of(payload, "reason")?;
+        str_of(payload, "source_sha256")?;
+        let created = time_of(&ev.body, "created_at")?;
+        if payload.get("coding").is_some() {
+            match self.experts.correct(ev.seq, seq, created, payload)? {
+                Some(late) => self.errata.push(late),
+                None => self.corrected += 1,
+            }
+        }
+        for item in list_of(payload, "items")? {
+            let id = str_of(item, "forecast_id")?;
+            let old = self.settled.get(id);
+            ensure!(
+                old.is_some_and(|s| s.seq == seq),
+                "{id}: düzeltilecek sonuç yok"
+            );
+            if self
+                .data_lock(&self.targets[id].series)
+                .is_some_and(|t| created >= t)
+            {
+                self.errata.push(format!(
+                    "{id}: veri kilidinden sonra düzeltme, olay {}",
+                    ev.seq
+                ));
+                continue;
+            }
+            self.settle(ev.seq, id, item);
+            self.corrected += 1;
+        }
+        Ok(())
+    }
+
+    /// Serinin son hedefinin vadesinden 14 gün sonra düzeltme kabul edilmez.
+    pub fn data_lock(&self, series: &str) -> Option<Timestamp> {
+        let mine = self.targets.values().filter(|t| t.series == series);
+        mine.map(|t| t.settle_due).max()
     }
 
     /// Bir tahmin olayının tabi olduğu en erken son an.
@@ -568,7 +760,7 @@ impl Ledger {
             let repo = repo.1.trim_start_matches([':', '/']);
             for name in names {
                 archive(&format!(
-                    "https://github.com/{repo}/blob/main/ledger/events/{name}/event.json"
+                    "https://raw.githubusercontent.com/{repo}/main/ledger/events/{name}/event.json"
                 ));
             }
         }

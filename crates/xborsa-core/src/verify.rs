@@ -12,8 +12,9 @@ use p256::ecdsa::VerifyingKey;
 use serde_json::Value;
 
 use crate::{
-    ledger::{CellState, Event, State, event_dirs, list_of, sha256_hex, str_of},
-    rekor, santa, tsa,
+    experts,
+    ledger::{CellState, Event, State, event_dirs, list_of, sha256_hex, str_of, time_of},
+    prices, rekor, santa, settle, source, tsa, weekly,
 };
 
 pub struct Evidence {
@@ -62,12 +63,28 @@ pub struct Report {
     pub unproven: usize,
     pub missed: usize,
     pub pending: usize,
+    pub invalid: usize,
+    pub right: usize,
+    pub wrong: usize,
+    pub corrected: usize,
+    pub bet_net: f64,
+    /// HESAP: özelliklerden ve fiyatlardan yeniden üretilemeyen kayıtlar.
+    pub math: Vec<String>,
+    /// Özel ayrıntı olmadan yeniden hesaplanamayan uzman olayları.
+    pub needs_private: Vec<String>,
+    /// KAYNAK: istenmediyse `None`.
+    pub source: Option<source::Checks>,
     pub online: bool,
 }
 
 impl Report {
     pub fn exit_code(&self) -> u8 {
-        match (self.errors.is_empty(), self.unauditable.is_empty()) {
+        let source = self.source.as_ref();
+        let ok = self.errors.is_empty()
+            && self.math.is_empty()
+            && source.is_none_or(|s| s.errors.is_empty());
+        let complete = self.unauditable.is_empty() && source.is_none_or(|s| s.failed.is_empty());
+        match (ok, complete) {
             (false, _) => 1,
             (true, false) => 2,
             (true, true) => 0,
@@ -84,29 +101,68 @@ impl Report {
         for e in &self.unauditable {
             println!("  DENETLENEMEDİ: {e}");
         }
-        let verdict = match self.exit_code() {
-            0 => "GEÇTİ",
-            1 => "BAŞARISIZ",
-            _ => "DENETLENEMEDİ",
-        };
+        let verdict = verdict(&self.errors, &self.unauditable);
         let online = if self.online {
             ""
         } else {
             " (Rekor araması yapılmadı; --online kullanın)"
         };
         println!("KAYIT: {verdict}{online}");
+        for e in &self.math {
+            println!("  HATA: {e}");
+        }
+        println!("HESAP: {}", verdict_of(&self.math));
+        if !self.needs_private.is_empty() {
+            println!(
+                "UZMAN HESABI: DENETLENMEDİ ({} olay özel ayrıntı ister)",
+                self.needs_private.len()
+            );
+        }
+        match &self.source {
+            None => println!("KAYNAK: DENETLENMEDİ (--source kullanın)"),
+            Some(s) => s.print(),
+        }
         for id in &self.key_ids {
             println!("ANAHTAR: {id}");
         }
         println!("ZİNCİR UCU: {} ({} olay)", self.head, self.events);
         println!(
-            "PLANLANAN {} | YAYIMLANAN {} | KANITSIZ {} | KAÇIRILAN {} | GEÇERSİZ 0 | BEKLEYEN {} | YÖN DOĞRU 0 | YÖN YANLIŞ 0 | DÜZELTİLEN 0 | BAHİS NET 0",
-            self.planned, self.published, self.unproven, self.missed, self.pending
+            "PLANLANAN {} | YAYIMLANAN {} | KANITSIZ {} | KAÇIRILAN {} | GEÇERSİZ {} | BEKLEYEN {} | YÖN DOĞRU {} | YÖN YANLIŞ {} | DÜZELTİLEN {} | BAHİS NET {:+.2}",
+            self.planned,
+            self.published,
+            self.unproven,
+            self.missed,
+            self.invalid,
+            self.pending,
+            self.right,
+            self.wrong,
+            self.corrected,
+            self.bet_net
         );
     }
 }
 
-pub fn run(root: &Path, online: Option<&str>, now: Timestamp) -> Report {
+fn verdict(errors: &[String], unauditable: &[String]) -> &'static str {
+    match (errors.is_empty(), unauditable.is_empty()) {
+        (false, _) => "BAŞARISIZ",
+        (true, false) => "DENETLENEMEDİ",
+        (true, true) => "GEÇTİ",
+    }
+}
+
+fn verdict_of(errors: &[String]) -> &'static str {
+    verdict(errors, &[])
+}
+
+/// Denetlenmiş defter: rapor, durum, olaylar ve kanıtları.
+pub struct Audit {
+    pub report: Report,
+    pub state: State,
+    pub events: Vec<Event>,
+    pub proofs: BTreeMap<u64, Evidence>,
+}
+
+pub fn run(root: &Path, online: Option<&str>, source: bool, now: Timestamp) -> Audit {
     let mut report = Report {
         online: online.is_some(),
         ..Report::default()
@@ -124,11 +180,21 @@ pub fn run(root: &Path, online: Option<&str>, now: Timestamp) -> Report {
     report.head = state.prev.clone().unwrap_or_else(|| "yok".into());
     report.key_ids = state.keys.keys().cloned().collect();
     audit_cells(&state, &proofs, now, &mut report);
-    report.errors.extend(santa::audit(root, &events));
+    report.math.extend(santa::audit(root, &events));
+    report.corrected = state.corrected;
+    report.notes.extend(state.errata.iter().cloned());
     if let Some(url) = online {
         audit_online(url, &state, &events, &proofs, &mut report);
     }
-    report
+    if source {
+        report.source = Some(source::audit(root, &state, &events));
+    }
+    Audit {
+        report,
+        state,
+        events,
+        proofs,
+    }
 }
 
 fn replay(
@@ -150,6 +216,19 @@ fn replay(
         state.apply(&ev).with_context(|| name.clone())?;
         let key = &state.keys[str_of(&ev.body, "key_id")?];
         let proof = evidence(&dir, &ev, key, &trust).with_context(|| name.clone())?;
+        for check in [weekly::audit(root, state, &ev), settle::audit(state, &ev)] {
+            if let Err(e) = check {
+                report.math.push(format!("{name}: {e:#}"));
+            }
+        }
+        if let Err(e) = experts::audit(root, state, &ev) {
+            if e.is::<experts::NeedsPrivate>() {
+                report.needs_private.push(name.clone());
+            } else {
+                report.math.push(format!("{name}: {e:#}"));
+            }
+        }
+        check_stamp(state, &ev, &proof).with_context(|| name.clone())?;
         if ev.kind == "registration" {
             check_files(root, ev.payload()).with_context(|| name.clone())?;
         }
@@ -187,6 +266,35 @@ fn replay(
     Ok(())
 }
 
+/// Sonuç, bitiş kapanışından önce damgalanmış olamaz; düzeltme veri kilidini
+/// `created_at` alanını geriye yazarak aşamaz.
+fn check_stamp(state: &State, ev: &Event, proof: &Evidence) -> Result<()> {
+    let correction = ev.kind == "correction";
+    if !correction && ev.kind != "settlement" {
+        return Ok(());
+    }
+    for item in list_of(ev.payload(), "items")? {
+        let id = str_of(item, "forecast_id")?;
+        let target = &state.targets[id];
+        let end = match item["end"]["date"].as_str() {
+            Some(day) => day.parse()?,
+            None => target.end_session,
+        };
+        ensure!(
+            prices::finalized(end, &target.asset, proof.stamped)?,
+            "{id}: sonuç kapanıştan önce damgalanmış"
+        );
+        if correction {
+            let lock = state.data_lock(&target.series).context("hedefsiz seri")?;
+            ensure!(
+                time_of(&ev.body, "created_at")? >= lock || proof.stamped < lock,
+                "{id}: düzeltme veri kilidinden sonra damgalanmış"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Kayıt olayında özeti verilen her dosya depoda aynı baytlarla durmalıdır.
 fn check_files(root: &Path, payload: &Value) -> Result<()> {
     for file in list_of(payload, "files")? {
@@ -214,9 +322,15 @@ fn audit_cells(
     for cell in &state.matrix {
         let target = &state.targets[&cell.0];
         match state.cells.get(cell) {
-            Some(CellState::Forecast { seq }) if proofs.contains_key(seq) => {
+            Some(CellState::Forecast { seq, .. }) if proofs.contains_key(seq) => {
                 report.published += 1;
-                report.pending += 1;
+                let item = state.settled.get(&cell.0).map(|s| &s.item);
+                match item.map(|i| i["scores"][&cell.1]["direction_ok"].as_bool()) {
+                    None => report.pending += 1,
+                    Some(None) => report.invalid += 1,
+                    Some(Some(true)) => report.right += 1,
+                    Some(Some(false)) => report.wrong += 1,
+                }
             }
             Some(CellState::Missed { .. }) => report.missed += 1,
             _ if now >= target.deadline => report.errors.push(format!(
@@ -227,7 +341,9 @@ fn audit_cells(
         }
     }
     for (id, target) in &state.targets {
-        if now > target.settle_due {
+        if let Some(s) = state.settled.get(id) {
+            report.bet_net += s.item["bet"]["pnl"].as_f64().unwrap_or_default();
+        } else if now > target.settle_due {
             report
                 .errors
                 .push(format!("{id}: vadesi 14 gün geçti, sonuç yok"));

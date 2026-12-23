@@ -13,4 +13,6 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 jiff.workspace = true
+serde_json.workspace = true
 xborsa-core = { path = "../xborsa-core" }
+tempfile.workspace = true

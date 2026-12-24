@@ -7,6 +7,11 @@
 	const counts = $derived(data.experts?.counts);
 	const results = $derived(data.experts?.results);
 
+	const aliases: Record<string, string> = {
+		U1: 'Atlas', U2: 'Bulut', U3: 'Çınar', U4: 'Deniz', U5: 'Kuzey', U6: 'Yıldız'
+	};
+	const alias = (code: string) => Object.hasOwn(aliases, code) ? aliases[code] : 'Anonim uzman';
+
 	const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 	const month = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 
@@ -102,7 +107,7 @@
 				</thead>
 				<tbody>
 					{#each results.experts as e (e.code)}
-						{@render rates(e.code, [
+						{@render rates(alias(e.code), [
 							num(e.scored), num(e.unscored), e.status ?? rate(e.rate), num(e.compared), rate(e.compared_rate),
 							rate(e.ai_rate), num(e.maturity_months), `${num(e.consistency.contradictions)} / ${num(e.consistency.pairs)}`
 						])}
@@ -111,7 +116,7 @@
 			</table>
 		</div>
 		<p class="note">
-			Kod sırasıyla; başarı sıralaması değildir. {data.experts!.rules.min_scored} iddiadan az puanlananda oran
+			Uzmanlar takma adlarıyla gösterilir, başarıya göre sıralanmaz. {data.experts!.rules.min_scored} iddiadan az puanlananda oran
 			verilmez. Çelişki: 30 gün içinde aynı varlık ve yakın vadede gerekçesiz ters görüş / karşılaştırılabilen çift.
 		</p>
 	</section>
@@ -121,7 +126,7 @@
 		<ul>
 			{#each results.experts as e (e.code)}
 				<li>
-					<strong>{e.code}:</strong>
+					<strong>{alias(e.code)}:</strong>
 					{Object.entries(e.unscored_reasons).sort((x, y) => y[1] - x[1])
 						.map(([k, n]) => `${REASONS[k] ?? k} ${num(n)}`).join(', ') || 'puanlanmayan iddia yok'}
 				</li>
@@ -137,7 +142,7 @@
 					<tr><th scope="col">Uzman</th><th scope="col" class="n">Vade içinde seviye</th><th scope="col" class="n">Geç kodlanan veya değişen</th><th scope="col" class="n">2026 geçmişi</th></tr>
 				</thead>
 				<tbody>
-					{#each results.experts as e (e.code)}{@render rates(e.code, [hit(e.within), hit(e.separate), hit(e.history)])}{/each}
+					{#each results.experts as e (e.code)}{@render rates(alias(e.code), [hit(e.within), hit(e.separate), hit(e.history)])}{/each}
 				</tbody>
 			</table>
 		</div>
@@ -179,9 +184,6 @@
 
 {#if !counts}<div class="empty">
 	<p><strong>Henüz veri toplanmadı.</strong></p>
-	<p>
-		Toplama 4 Ocak 2027 haftasında başlar. Bu bölüm için etik kurul onayı alınmamıştır.
-	</p>
 </div>{/if}
 
 <section>
@@ -202,7 +204,7 @@
 <section>
 	<h2>Gizlilik</h2>
 	<p>
-		Altı uzman burada U1–U6 kodlarıyla anılır. Ad, yayın bağlantısı ve alıntı ne sitede ne açık
+		Her uzman için sabit bir takma ad kullanılır. Gerçek ad, yayın bağlantısı ve alıntı ne sitede ne açık
 		defterde yer alır. Yalnız herkese açık yayınlar kullanılır. İddiaları çıkarmak için yayın bağlantısı ve kişinin adı
 		Google Gemini’ye gönderilir.
 	</p>

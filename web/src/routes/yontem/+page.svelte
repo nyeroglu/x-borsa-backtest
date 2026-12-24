@@ -21,7 +21,7 @@
 		['Sabit oran', 'Endeks ve emtia', 'Endekste geçmiş yükseliş oranı, emtiada %50. Aynı zamanda bahis eşiğidir (p0).'],
 		['Fiyat modeli', 'Endeks ve emtia', 'Son 5, 20 ve 60 seansın getirisi ve oynaklık. Katsayılar yıl boyunca dondurulur.'],
 		['Fiyat + X modeli', 'Yalnız endeks', 'Fiyat modeline X’teki gönderi sayısı, olumlu/olumsuz denge ve değişimi eklenir.'],
-		['Claude, GPT, Gemini', 'Endeks ve emtia', 'Üçü de aynı metni alır: ad, tarih, son 61 kapanış, p0 ve soru. İlk geçerli yanıt bağlayıcıdır.'],
+		['DeepSeek, GPT, Gemini', 'Endeks ve emtia', 'Üçü de aynı metni alır: ad, tarih, son 61 kapanış, p0 ve soru. İlk geçerli yanıt bağlayıcıdır.'],
 		['AI medyanı', 'Endeks ve emtia', 'Zamanında kanıtlı en az iki AI yanıtının medyanı. Türetilmiş ölçüdür, hücre sayılmaz.']
 	];
 </script>

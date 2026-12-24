@@ -1,0 +1,16 @@
+# Servis kullanıcısının omp ayarı: OrcaRouter ve yalnız haftalık serinin kullandığı model.
+# Fiyatlar milyon token başına dolardır; yalnız kullanım kaydında görünür.
+providers:
+  orcarouter:
+    baseUrl: https://api.orcarouter.ai/v1
+    api: openai-completions
+    apiKey: ORCAROUTER_API_KEY
+    authHeader: true
+    models:
+      - id: deepseek/deepseek-v4-pro-0813
+        name: DeepSeek V4 Pro 0813
+        reasoning: true
+        input: [text]
+        cost: { input: 0.66, output: 1.98, cacheRead: 0.022, cacheWrite: 0 }
+        contextWindow: 1048576
+        maxTokens: 384000

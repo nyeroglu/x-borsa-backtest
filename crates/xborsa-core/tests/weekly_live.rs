@@ -138,7 +138,7 @@ fn one_week_from_training_to_settlement() {
         c["weeks"] = json!(1);
     });
     edit(&root.join("configs/llm-panel.json"), |c| {
-        for slot in ["llm_claude", "llm_gpt", "llm_gemini"] {
+        for slot in ["llm_deepseek", "llm_gpt", "llm_gemini"] {
             c["slots"][slot]["argv"] = json!([slot]);
         }
     });

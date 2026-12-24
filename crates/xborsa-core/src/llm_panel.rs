@@ -449,7 +449,7 @@ mod tests {
     fn events(model: &str, stop: &str, text: &str) -> String {
         let message = |stop: &str, text: &str| {
             json!({"type": "message_end", "message": {
-                "role": "assistant", "provider": "anthropic", "model": model, "stopReason": stop,
+                "role": "assistant", "provider": "orcarouter", "model": model, "stopReason": stop,
                 "content": [{"type": "thinking", "thinking": "{"}, {"type": "text", "text": text}],
             }})
         };
@@ -463,13 +463,13 @@ mod tests {
     }
 
     fn ok(text: &str) -> Result<Vec<u8>> {
-        Ok(events("claude-opus-5-6", "stop", text).into_bytes())
+        Ok(events("deepseek/deepseek-v4-pro-0813", "stop", text).into_bytes())
     }
 
     fn question(ids: &[String]) -> Question<'_> {
         Question {
             week: WEEK,
-            slot: "llm_claude",
+            slot: "llm_deepseek",
             successor: None,
             prompt: "istem",
             ids,
@@ -521,7 +521,7 @@ mod tests {
         let (first, calls) = ask_with(root.path(), &["bozuk", GOOD]);
         let first = first.unwrap();
         assert_eq!((calls, first.attempts.len()), (2, 2));
-        assert_eq!(first.model, "claude-opus-5-6");
+        assert_eq!(first.model, "deepseek/deepseek-v4-pro-0813");
         assert_eq!(first.p["a"], 0.6);
         let (again, calls) = ask_with(root.path(), &[]);
         assert_eq!((again.unwrap(), calls), (first, 0));
@@ -568,7 +568,7 @@ mod tests {
         assert!(run().is_err());
         assert!(run().is_err());
         assert_eq!(run().unwrap(), None);
-        let path = root.path().join("private/llm/2027-W01/llm_claude/3.json");
+        let path = root.path().join("private/llm/2027-W01/llm_deepseek/3.json");
         let record: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(record["error"], "kota doldu");
         assert_eq!(record["request_sha256"], sha256_hex("istem".as_bytes()));
@@ -594,10 +594,16 @@ mod tests {
     #[test]
     fn successor_runs_the_same_command_with_its_own_model() {
         let root = root();
-        let next = Slot::successor(root.path(), "llm_claude", "anthropic", "claude-6").unwrap();
+        let next = Slot::successor(
+            root.path(),
+            "llm_deepseek",
+            "orcarouter",
+            "deepseek/deepseek-v5",
+        )
+        .unwrap();
         let run = |argv: &[String], _: &str, _: Duration| {
-            assert!(argv.contains(&"anthropic/claude-6".to_owned()));
-            Ok(events("claude-6", "stop", GOOD).into_bytes())
+            assert!(argv.contains(&"orcarouter/deepseek/deepseek-v5".to_owned()));
+            Ok(events("deepseek/deepseek-v5", "stop", GOOD).into_bytes())
         };
         let ids = ids();
         let changed = Question {
@@ -605,7 +611,7 @@ mod tests {
             ..question(&ids)
         };
         let answer = ask(root.path(), &changed, &run);
-        assert_eq!(answer.unwrap().unwrap().model, "claude-6");
+        assert_eq!(answer.unwrap().unwrap().model, "deepseek/deepseek-v5");
     }
 
     #[test]
@@ -625,11 +631,11 @@ mod tests {
     fn answers_from_another_model_or_cut_answers_are_invalid() {
         let config: Config =
             serde_json::from_str(include_str!("../../../configs/llm-panel.json")).unwrap();
-        let slot = &config.slots["llm_claude"];
+        let slot = &config.slots["llm_deepseek"];
         let text = |model, stop| slot.answer_text(&events(model, stop, GOOD));
-        assert_eq!(text("claude-opus-5-6", "stop").unwrap(), GOOD);
+        assert_eq!(text("deepseek/deepseek-v4-pro-0813", "stop").unwrap(), GOOD);
         assert!(text("gpt-6.3-astra", "stop").is_err());
-        assert!(text("claude-opus-5-6", "length").is_err());
+        assert!(text("deepseek/deepseek-v4-pro-0813", "length").is_err());
         assert!(slot.answer_text(GOOD).is_err());
     }
 

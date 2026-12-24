@@ -1420,7 +1420,7 @@ mod tests {
                 prev: "0".repeat(64),
             };
             let models = json!({
-                "llm_claude": "claude-opus-5-6",
+                "llm_deepseek": "deepseek/deepseek-v4-pro-0813",
                 "llm_gpt": "gpt-6.3-astra",
                 "llm_gemini": "gemini-4-argon",
             });

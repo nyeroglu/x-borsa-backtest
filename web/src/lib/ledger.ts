@@ -12,7 +12,7 @@ export const FORECASTERS: Record<string, string> = {
 	base: 'Sabit oran',
 	price: 'Fiyat modeli',
 	price_x: 'Fiyat + X modeli',
-	llm_claude: 'AI: Claude',
+	llm_deepseek: 'AI: DeepSeek',
 	llm_gpt: 'AI: GPT',
 	llm_gemini: 'AI: Gemini'
 };

@@ -17,8 +17,10 @@ if ((EUID == 0)); then
         --working-directory="$repo" -p UMask=0077 \
         -p LoadCredential="x-bearer:$credentials/x-bearer" \
         -p LoadCredential="gemini:$credentials/gemini" \
+        -p LoadCredential="orcarouter:$credentials/orcarouter" \
         -p LoadCredential="youtube:$credentials/youtube" \
-        -p 'SetCredential=x-bearer:\n' -p 'SetCredential=gemini:\n' -p 'SetCredential=youtube:\n' \
+        -p 'SetCredential=x-bearer:\n' -p 'SetCredential=gemini:\n' \
+        -p 'SetCredential=orcarouter:\n' -p 'SetCredential=youtube:\n' \
         /usr/local/bin/xborsa-run "$@"
 fi
 
@@ -71,6 +73,10 @@ fi
 gemini_key=$(cat "${CREDENTIALS_DIRECTORY:-}/gemini" 2>/dev/null)
 if [[ -n $gemini_key ]]; then
     export GEMINI_API_KEY=$gemini_key
+fi
+orcarouter_key=$(cat "${CREDENTIALS_DIRECTORY:-}/orcarouter" 2>/dev/null)
+if [[ -n $orcarouter_key ]]; then
+    export ORCAROUTER_API_KEY=$orcarouter_key
 fi
 
 # Yarım olayı ve bekleyen push'u da tamamlar. Rekor için komuttan sonra bir kez daha denenir.

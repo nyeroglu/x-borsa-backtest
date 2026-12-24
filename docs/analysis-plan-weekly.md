@@ -20,7 +20,7 @@ Takvimde olmayan olağanüstü kapanma, resmî kaynağıyla `configs/holidays-ex
 | `base` | evet | evet | Endekste geçmiş yükseliş oranı, emtiada 0,50 |
 | `price` | evet | evet | Fiyat özelliklerinden L2 lojistik model |
 | `price_x` | evet | hayır | `price` ile aynı özellikler ve X gönderi sayımları |
-| `llm_claude`, `llm_gpt`, `llm_gemini` | evet | evet | `configs/llm-panel.json` içindeki modeller |
+| `llm_deepseek`, `llm_gpt`, `llm_gemini` | evet | evet | `configs/llm-panel.json` içindeki modeller |
 
 Haftada 87, yılda 4.524 tahmin hücresi vardır. `llm_median`, zamanında kanıtlı en az iki AI modelinin ortancasıdır; iki modelde aritmetik ortalamadır. Türetilmiş ölçüdür ve hücre sayısına eklenmez.
 
@@ -44,7 +44,8 @@ Haftada 87, yılda 4.524 tahmin hücresi vardır. `llm_median`, zamanında kanı
 - Haftada model başına en fazla üç deneme yapılır; ilk geçerli yanıt bağlayıcıdır. Model hiç yanıt vermezse kalan denemeler aynı pazarın sonraki çalışmasına bırakılır. Günün son çalışmasında denemeler birer dakika arayla art arda yapılır.
 - Girdi bütün modellerde aynıdır: varlık adları, tarihler, son 61 kapanış, `p0`. Modellerin araç veya internet erişimi yoktur. Genel dünya bilgilerini kullanabilirler.
 - Çağrıyı yapan `omp` programı isteme günün tarihini, işletim sistemini, geçici klasör yolunu ve kısa bir genel notu ekler.
-- Kaldırılan modelin yerine sağlayıcının resmî belgesindeki halefi, `model_change` olayından sonraki ilk haftada geçer. Halefin adı ve komutu bu olayda yazılıdır; komutta yalnız model değişir.
+- DeepSeek modeli OrcaRouter aracılığıyla, sürümü sabit adla çağrılır; yedek model tanımlanmaz. İsteği hangi altyapının yanıtladığını aracı belirler ve bu ayrıca denetlenemez.
+- Kaldırılan modelin yerine, modeli geliştiren firmanın resmî belgesindeki halefi, `model_change` olayından sonraki ilk haftada geçer. Halefin adı ve komutu bu olayda yazılıdır; komutta yalnız model değişir.
 
 ## Kontratlar
 

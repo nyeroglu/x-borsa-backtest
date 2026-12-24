@@ -26,7 +26,7 @@ const names: Record<string, string> = {
 	BZ: 'Brent petrol vadeli', NG: 'Doğal gaz vadeli', ZC: 'Mısır vadeli', ZW: 'Buğday vadeli',
 	ZS: 'Soya fasulyesi vadeli', KC: 'Kahve vadeli', SB: 'Şeker vadeli', CC: 'Kakao vadeli', CT: 'Pamuk vadeli'
 };
-const LLM = ['llm_claude', 'llm_gpt', 'llm_gemini'];
+const LLM = ['llm_deepseek', 'llm_gpt', 'llm_gemini'];
 
 const events: LedgerEvent[] = [];
 function event(type: string, at: number, late = false): number {

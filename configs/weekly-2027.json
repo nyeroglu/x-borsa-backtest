@@ -4,7 +4,7 @@
   "weeks": 52,
   "train_until": "2026-12-25",
   "x_from": "2019-01-05",
-  "llm_slots": ["llm_claude", "llm_gpt", "llm_gemini"],
+  "llm_slots": ["llm_deepseek", "llm_gpt", "llm_gemini"],
   "names": {
     "SP500": "S&P 500 endeksi",
     "BIST100": "BIST 100 endeksi",

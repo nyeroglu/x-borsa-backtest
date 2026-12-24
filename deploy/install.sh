@@ -122,10 +122,12 @@ if ! sha256sum --status -c <<<"$omp_sha  /usr/local/bin/omp" 2>/dev/null; then
     install -m 755 "$download" /usr/local/bin/omp
     rm -f "$download"
 fi
+as_xborsa mkdir -p -m 700 "$home/.omp/agent"
+install -o xborsa -g xborsa -m 600 "$repo/deploy/omp-models.yml" "$home/.omp/agent/models.yml"
 
 step "Sır dosyaları (boş; siz dolduracaksınız)"
 install -d -m 700 "$etc" "$etc/credentials"
-for name in x-bearer gemini youtube; do
+for name in x-bearer gemini orcarouter youtube; do
     [[ -e $etc/credentials/$name ]] || install -m 600 /dev/null "$etc/credentials/$name"
 done
 [[ -e $etc/backup.env ]] || install -m 600 "$repo/deploy/backup.env.example" "$etc/backup.env"
@@ -147,9 +149,9 @@ Elle yapılacaklar (ayrıntı: docs/vps-kurulum.md):
    Eklenecek açık anahtar:
    $(cat "$home/.ssh/deploy.pub")
 2. X Bearer Token: nano $etc/credentials/x-bearer
-3. Gemini anahtarı: nano $etc/credentials/gemini
-4. omp girişi: sudo -iu xborsa omp login anthropic
-               sudo -iu xborsa omp login openai-codex
+3. Gemini ve OrcaRouter anahtarları: nano $etc/credentials/gemini
+                                     nano $etc/credentials/orcarouter
+4. omp girişi: sudo -iu xborsa omp login openai-codex
 5. Yedek ayarı: nano $etc/backup.env
 6. İmza anahtarı devri: VPS'te keygen, Mac'te key-add. Devirden sonra yalnız VPS yazar.
 7. En son: systemctl enable --now xborsa-{live-run,close-week,settle,backup}.timer

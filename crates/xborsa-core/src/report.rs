@@ -227,7 +227,7 @@ fn hypotheses(audit: &Audit, p0: &dyn Fn(&str) -> f64) -> Value {
         out[name] = test;
     }
     // Tek model sonuçları betimseldir; p-değeri hiç hesaplanmaz.
-    let models: BTreeMap<&str, Option<f64>> = ["llm_claude", "llm_gpt", "llm_gemini"]
+    let models: BTreeMap<&str, Option<f64>> = ["llm_deepseek", "llm_gpt", "llm_gemini"]
         .map(|m| {
             (
                 m,

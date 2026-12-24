@@ -1,16 +1,16 @@
 {
   "timeout_seconds": 480,
   "slots": {
-    "llm_claude": {
-      "provider": "anthropic",
-      "model": "claude-opus-5-6",
+    "llm_deepseek": {
+      "provider": "orcarouter",
+      "model": "deepseek/deepseek-v4-pro-0813",
       "argv": [
         "omp",
         "-p",
         "--mode",
         "json",
         "--model",
-        "anthropic/claude-opus-5-6",
+        "orcarouter/deepseek/deepseek-v4-pro-0813",
         "--thinking",
         "high",
         "--no-tools",

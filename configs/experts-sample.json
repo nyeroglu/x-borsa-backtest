@@ -14,7 +14,7 @@
   "min_scored": 20,
   "second_coder_one_in": 5,
   "match_seconds": 60,
-  "slots": ["llm_claude", "llm_gpt", "llm_gemini"],
+  "slots": ["llm_deepseek", "llm_gpt", "llm_gemini"],
   "names": {
     "BIST100": "BIST 100 index (TRY)",
     "SP500": "S&P 500 index",

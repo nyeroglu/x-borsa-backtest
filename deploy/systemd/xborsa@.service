@@ -14,9 +14,11 @@ TimeoutStartSec=2h
 # SetCredential boş (tek satır sonu) varsayılandır: dosya yoksa da iş başlar.
 LoadCredential=x-bearer:/etc/xborsa/credentials/x-bearer
 LoadCredential=gemini:/etc/xborsa/credentials/gemini
+LoadCredential=orcarouter:/etc/xborsa/credentials/orcarouter
 LoadCredential=youtube:/etc/xborsa/credentials/youtube
 SetCredential=x-bearer:\n
 SetCredential=gemini:\n
+SetCredential=orcarouter:\n
 SetCredential=youtube:\n
 
 UMask=0077

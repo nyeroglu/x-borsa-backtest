@@ -23,7 +23,7 @@ Betik tekrar çalıştırılabilir. `deploy/` içindeki bir dosya değiştiğind
 |---|---|
 | `/opt/xborsa` | Depo. `private/` git dışındadır. |
 | `/var/lib/xborsa` | `xborsa` kullanıcısının evi: omp girişi, deploy key, derlenen program |
-| `/etc/xborsa/credentials/` | `x-bearer`, `gemini`, `youtube` (root, 600). Boş dosya "anahtar yok" demektir. |
+| `/etc/xborsa/credentials/` | `x-bearer`, `gemini`, `orcarouter`, `youtube` (root, 600). Boş dosya "anahtar yok" demektir. |
 | `/etc/xborsa/backup.env` | Yedek ayarı (root, 600) |
 
 Bütün komutlar `xborsa-run` ile çalıştırılır. Depoyu günceller, kod değiştiyse derler, sırları programa verir ve işlerin çakışmasını önler. Yeni kod derlenmezse eski sürümle devam eder.
@@ -34,17 +34,16 @@ Sırları sohbete, e-postaya veya depoya yazmayın.
 
 1. **Deploy key.** Betiğin sonunda yazdığı açık anahtarı GitHub'da depo > Settings > Deploy keys bölümüne ekleyin, **Allow write access** kutusunu işaretleyin. Bu anahtar yalnız bu depoya erişir. Deneme: `sudo -iu xborsa git -C /opt/xborsa push --dry-run origin HEAD:main`
 2. **X.** `console.x.com` hesabında $10 kredi, $10 harcama sınırı, otomatik yükleme kapalı. Sonra `nano /etc/xborsa/credentials/x-bearer`. Dosya boş kalırsa yalnız X kullanan hücreler eksik kalır, iş durmaz.
-3. **Gemini.** API anahtarını `nano /etc/xborsa/credentials/gemini` ile yazın.
+3. **Gemini ve OrcaRouter.** API anahtarlarını `nano /etc/xborsa/credentials/gemini` ve `nano /etc/xborsa/credentials/orcarouter` ile yazın. OrcaRouter DeepSeek modeli içindir; bu sunucuya ayrı anahtar açın ve harcama sınırı koyun.
 4. **omp girişi.**
 
    ```sh
-   sudo -iu xborsa omp login anthropic
    sudo -iu xborsa omp login openai-codex
    ```
 
    Üyelik koşullarının zamanlanmış kullanıma izin verdiğini önce doğrulayın. Verilen adresi kendi bilgisayarınızın tarayıcısında açın. Yönlendirme `localhost` adresinde hata verirse omp'nin istediği yere tarayıcıdaki tam adresi yapıştırın.
 
-   Deneme: `sudo -iu xborsa omp -p --no-tools --no-session --model anthropic/claude-opus-5-6 "Yalnız tamam yaz"` ve `--model openai-codex/gpt-6.3-astra`.
+   Deneme: `sudo -iu xborsa omp -p --no-tools --no-session --model openai-codex/gpt-6.3-astra "Yalnız tamam yaz"`.
 
    omp sürümü sabittir ve elle güncellenmez; değişecekse `deploy/install.sh` içindeki sürüm ve özet birlikte değişir.
 5. **GitHub Pages.** Depo > Settings > Pages > Source: **GitHub Actions**.

@@ -189,7 +189,7 @@ xborsa-run official weekly-2027-W01-GC --base 0 --end 0 --document private/belge
 
 `private/` klasörünün tamamı, imza anahtarı dahil, `age` ile şifrelenir. Anahtar yedeğe girer, çünkü VPS kaybolursa yeni anahtara devri ancak eski anahtar imzalayabilir. Arşivi yalnız Mac'teki age anahtarı açar.
 
-1. Mac'te `brew install age` ve `age-keygen -o ~/xborsa-yedek.key`. Bu dosyayı parola yöneticinize de koyun; kaybolursa yedekler açılmaz.
+1. Mac'te `brew install age` ve `age-keygen -pq=false -o ~/xborsa-yedek.key`. Ubuntu 24.04'teki `age`, yeni sürümlerin varsayılan `age1pq1...` anahtarını tanımaz. Bu dosyayı parola yöneticinize de koyun; kaybolursa yedekler açılmaz.
 2. Cloudflare R2'de yalnız ilgili bucket'a **Object Read & Write** yetkili bir token üretin.
 3. `nano /etc/xborsa/backup.env`:
    - `AGE_RECIPIENT`: `age-keygen` çıktısındaki `age1...` açık anahtar

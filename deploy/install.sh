@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Boş bir Ubuntu 24.04 VPS'i hazırlar. root olarak çalıştırılır; tekrar çalıştırmak güvenlidir.
+# Ubuntu 24.04 VPS'i hazırlar. root olarak çalıştırılır; tekrar çalıştırmak güvenlidir.
+# --shared: başka servislerin de çalıştığı sunucu. Saat dilimi, SSH, güvenlik duvarı ve
+# otomatik güncelleme ayarlarına dokunmaz, çalışan servisleri yeniden başlatmaz.
 # Hiçbir sır sormaz, yazmaz ve ekrana basmaz. Elle yapılacaklar sonda listelenir.
 set -euo pipefail
 
@@ -19,53 +21,68 @@ die() {
 }
 as_xborsa() { runuser -u xborsa -- env -C "$home" HOME="$home" "$@"; }
 
+shared=
+case "$*" in
+    '') ;;
+    --shared) shared=1 ;;
+    *) die "kullanım: install.sh [--shared]" ;;
+esac
+
 ((EUID == 0)) || die "root olarak çalıştırın"
 # shellcheck source=/dev/null
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || die "Ubuntu 24.04 gerekli"
 
-# Parola girişi kapanacak; anahtarı olmayan sunucuda dışarıda kalınır.
-login=${SUDO_USER:-root}
-login_home=$(getent passwd "$login" | cut -d: -f6)
-grep -Eqs '(ssh-|ecdsa-|sk-)[a-z0-9@.-]+ AAAA' "$login_home/.ssh/authorized_keys" \
-    || die "$login için SSH anahtarı yok; önce ssh-copy-id ile ekleyin"
+if [[ -z $shared ]]; then
+    # Parola girişi kapanacak; anahtarı olmayan sunucuda dışarıda kalınır.
+    login=${SUDO_USER:-root}
+    login_home=$(getent passwd "$login" | cut -d: -f6)
+    grep -Eqs '(ssh-|ecdsa-|sk-)[a-z0-9@.-]+ AAAA' "$login_home/.ssh/authorized_keys" \
+        || die "$login için SSH anahtarı yok; önce ssh-copy-id ile ekleyin"
+fi
 
 step "Paketler"
 export DEBIAN_FRONTEND=noninteractive
+packages=(age build-essential ca-certificates curl git openssh-client openssl rclone rustup)
+if [[ -n $shared ]]; then
+    export NEEDRESTART_MODE=l # yalnız listeler
+else
+    packages+=(ufw unattended-upgrades)
+fi
 apt-get update -q
-apt-get install -yq --no-install-recommends \
-    age build-essential ca-certificates curl git openssh-client openssl rclone rustup ufw \
-    unattended-upgrades
+apt-get install -yq --no-install-recommends "${packages[@]}"
 
-step "Saat"
-timedatectl set-timezone UTC
-timedatectl set-ntp true
+if [[ -z $shared ]]; then
+    step "Saat"
+    timedatectl set-timezone UTC
+    timedatectl set-ntp true
 
-step "SSH: yalnız anahtar"
-# sshd ilk gördüğü değeri kullanır; 00- öneki cloud-init dosyasından önce gelir.
-cat >/etc/ssh/sshd_config.d/00-xborsa.conf <<'EOF'
+    step "SSH: yalnız anahtar"
+    # sshd ilk gördüğü değeri kullanır; 00- öneki cloud-init dosyasından önce gelir.
+    cat >/etc/ssh/sshd_config.d/00-xborsa.conf <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 X11Forwarding no
 EOF
-mkdir -p /run/sshd
-sshd -t
-systemctl try-reload-or-restart ssh.service
+    mkdir -p /run/sshd
+    sshd -t
+    systemctl try-reload-or-restart ssh.service
 
-step "Güvenlik duvarı: yalnız SSH"
-ufw default deny incoming
-ufw default allow outgoing
-while read -r port; do ufw allow "$port/tcp"; done < <(sshd -T | awk '$1 == "port" { print $2 }')
-ufw --force enable
+    step "Güvenlik duvarı: yalnız SSH"
+    ufw default deny incoming
+    ufw default allow outgoing
+    while read -r port; do ufw allow "$port/tcp"; done < <(sshd -T | awk '$1 == "port" { print $2 }')
+    ufw --force enable
 
-step "Otomatik güvenlik güncellemeleri"
-cat >/etc/apt/apt.conf.d/52xborsa <<'EOF'
+    step "Otomatik güvenlik güncellemeleri"
+    cat >/etc/apt/apt.conf.d/52xborsa <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:30";
 EOF
+fi
 
 step "Kullanıcı ve depo"
 id xborsa &>/dev/null || useradd --system --user-group --create-home --home-dir "$home" --shell /bin/bash xborsa

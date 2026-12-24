@@ -1,6 +1,6 @@
 # VPS kurulumu
 
-Haftalık seri bu sunucuda gözetimsiz çalışır. Sunucu yalnız bu projeye ayrılır; açık web portu yoktur.
+Haftalık seri bu sunucuda gözetimsiz çalışır. Proje port açmaz. Sunucuda başka servisler de çalışıyorsa bütün işler ayrı `xborsa` kullanıcısıyla yürür; o sunucuda root yetkisi olan herkes imza anahtarını okuyabilir.
 
 ## 1. Sunucu
 
@@ -14,6 +14,7 @@ Haftalık seri bu sunucuda gözetimsiz çalışır. Sunucu yalnız bu projeye ay
    bash install.sh
    ```
 
+   Sunucuda başka servisler çalışıyorsa `bash install.sh --shared` kullanın. Bu seçenek saat dilimine, SSH'ye, güvenlik duvarına ve otomatik güncelleme ayarlarına dokunmaz.
 4. Bu pencereyi kapatmadan ikinci bir pencereden yeniden SSH ile girin.
 
 Betik tekrar çalıştırılabilir. `deploy/` içindeki bir dosya değiştiğinde yeniden çalıştırın; diğer kod değişiklikleri kendiliğinden alınır.
@@ -146,7 +147,7 @@ Uzman taraması ayrı tutulur. Etik onay dosyası ve anahtarlar yerleştirildikt
 | `private/` yedeği | her gün 02:30 | 05:30 |
 | GitHub'daki eksik hücre uyarısı | pazar 16:30, 20:15 | 19:30, 23:15 |
 
-Sunucu kapalıyken kaçan iş açılışta çalışır. İşler birbirini bekler. Güvenlik güncellemesi gerektirirse sunucu 04:30 UTC'de kendini yeniden başlatır. GitHub zamanlanmış işleri gecikebilir; uyarı kesin saatinde gelmeyebilir.
+Sunucu kapalıyken kaçan iş açılışta çalışır. İşler birbirini bekler. Güvenlik güncellemesi gerektirirse sunucu 04:30 UTC'de kendini yeniden başlatır (`--shared` kurulumunda başlatmaz). GitHub zamanlanmış işleri gecikebilir; uyarı kesin saatinde gelmeyebilir.
 
 Eksik hücre uyarısı gelirse son an pazartesi 00:00 TSİ'dir:
 

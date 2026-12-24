@@ -74,7 +74,6 @@ enum Cmd {
     #[command(subcommand)]
     Qwen(Qwen),
     /// Yeni uzman yayınlarını bulur, iddiaları kilitler, vadesi gelenleri puanlar.
-    /// Etik onay dosyası olmadan çalışmaz.
     ExpertsRun,
     /// Uzman kodlamaları.
     #[command(subcommand)]
@@ -345,16 +344,13 @@ fn run(cli: Cli) -> Result<u8> {
         }
         Cmd::ExpertsRun => {
             ledger.resume()?;
-            let approval = experts::approval(&root, now)?;
             let key = |name: &str| -> Result<String> {
                 let path = credential(&root, name);
                 let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
                 Ok(text.trim().to_owned())
             };
-            let youtube =
-                experts::YouTube::new(&approval, experts::YOUTUBE_URL.into(), key("youtube")?)?;
-            let gemini =
-                experts::Gemini::new(&approval, experts::GEMINI_URL.into(), key("gemini")?)?;
+            let youtube = experts::YouTube::new(experts::YOUTUBE_URL.into(), key("youtube")?)?;
+            let gemini = experts::Gemini::new(experts::GEMINI_URL.into(), key("gemini")?)?;
             let sources = experts::Sources {
                 youtube: &youtube,
                 gemini: &gemini,

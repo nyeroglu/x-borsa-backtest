@@ -208,7 +208,8 @@ const experts: Live['experts'] = {
 		locked_comparison: comparison([['2027-06', 40, 21, 20, 12], ['2027-12', 97, 47, 49, 25]]),
 		experts: [
 			expert('U1', 34, 17, 31, 16, 15), expert('U2', 29, 13, 27, 13, 13),
-			expert('U3', 9, 5, 8, 4, 4), expert('U4', 32, 17, 30, 15, 15)
+			expert('U3', 9, 5, 8, 4, 4), expert('U4', 32, 17, 30, 15, 15),
+			expert('U5', 0, 0, 0, 0, 0), expert('U6', 0, 0, 0, 0, 0)
 		],
 		agreement: {
 			videos: 24, both_empty: 5, detection: { first: 52, second: 47, matched: 41, f1: 82 / 99 },

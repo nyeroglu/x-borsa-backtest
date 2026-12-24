@@ -1,5 +1,5 @@
 [Unit]
-Description=x-borsa-backtest: uzman yayınları (etik onaydan sonra etkinleştirilir)
+Description=x-borsa-backtest: uzman yayınları
 
 [Timer]
 OnCalendar=*-*-* 01,07,13,22:30:00 UTC

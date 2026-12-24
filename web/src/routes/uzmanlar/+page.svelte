@@ -180,8 +180,7 @@
 {#if !counts}<div class="empty">
 	<p><strong>Henüz veri toplanmadı.</strong></p>
 	<p>
-		Toplama, üniversitenin etik kurul onayından sonraki ilk hafta başlar. Onaydan önce hiçbir yayın toplanmaz
-		ve hiçbir AI hizmetine aktarılmaz.
+		Toplama 4 Ocak 2027 haftasında başlar. Bu bölüm için etik kurul onayı alınmamıştır.
 	</p>
 </div>{/if}
 
@@ -203,7 +202,8 @@
 <section>
 	<h2>Gizlilik</h2>
 	<p>
-		Dört uzman burada U1, U2, U3 ve U4 olarak anılır. Ad, yayın bağlantısı ve alıntı ne sitede ne açık
-		defterde yer alır.
+		Altı uzman burada U1–U6 kodlarıyla anılır. Ad, yayın bağlantısı ve alıntı ne sitede ne açık
+		defterde yer alır. Yalnız herkese açık yayınlar kullanılır. İddiaları çıkarmak için yayın bağlantısı ve kişinin adı
+		Google Gemini’ye gönderilir.
 	</p>
 </section>

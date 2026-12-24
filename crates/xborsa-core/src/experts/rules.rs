@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::{contracts, prices::Closes};
 
-pub const CODES: [&str; 4] = ["U1", "U2", "U3", "U4"];
+pub const CODES: [&str; 6] = ["U1", "U2", "U3", "U4", "U5", "U6"];
 pub const INSUFFICIENT: &str = "YETERSİZ VERİ";
 /// Son vade; veri kilidi bundan hesaplanır.
 pub const LAST_MATURITY: Date = date(2027, 12, 31);

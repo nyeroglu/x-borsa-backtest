@@ -134,7 +134,7 @@ systemctl enable --now xborsa-{live-run,close-week,settle,backup}.timer
 systemctl list-timers 'xborsa-*'
 ```
 
-Uzman taraması ayrı tutulur. Etik onay dosyası ve anahtarlar yerleştirildikten sonra: `systemctl enable --now xborsa-experts.timer`.
+Uzman taraması ayrı tutulur. Haftalık seri kaydedildikten, `private/experts/people.json` ve YouTube anahtarı yerleştirildikten sonra: `systemctl enable --now xborsa-experts.timer`.
 
 ## 5. Zamanlama
 

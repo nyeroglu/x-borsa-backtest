@@ -222,7 +222,7 @@
 			vade günü. Hep “yükselir” diyen {pct(data.experts.always_up_rate!)} isabet ederdi.
 		</p>
 	{:else}
-		<p>Karşılaştırılabilen sonuç henüz yok. Toplama, etik kurul onayından sonra başlar. Kurallar bellidir:</p>
+		<p>Karşılaştırılabilen sonuç henüz yok. Toplama 4 Ocak 2027 haftasında başlar. Kurallar bellidir:</p>
 		<ul>{#each EXPERT_RULES.slice(1, 4) as rule (rule)}<li>{rule}</li>{/each}</ul>
 	{/if}
 	<p>Sonuç betimseldir: p değeri, sıralama ve “AI yendi” hükmü yoktur.</p>

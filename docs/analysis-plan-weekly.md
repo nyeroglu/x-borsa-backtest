@@ -113,9 +113,9 @@ Yarım yakalamada güç daha yüksektir, çünkü tahminler daha az oynar ve haf
 
 ## Uzman karşılaştırması
 
-Yalnız betimseldir; p-değeri ve "AI uzmanı yendi" hükmü verilmez. Etik kurul onayı veya muafiyet yazısından önce uzman verisi toplanmaz. Uzman örneklemi ve kesin başlangıç haftası ayrı bir `expert_sample` olayıyla kaydedilir; onay gelmezse bu bölüm uygulanmaz.
+Yalnız betimseldir; p-değeri ve "AI uzmanı yendi" hükmü verilmez. Bu bölüm için etik kurul onayı alınmamıştır. Toplama 4 Ocak 2027 haftasında başlar. Her haftanın örneklemi ayrı bir `expert_sample` olayıyla kaydedilir. Yalnız herkese açık yayınlar kullanılır; iddiaları çıkarmak için yayın bağlantısı ve kişinin adı Google Gemini'ye gönderilir.
 
-- Uzman başına haftada en fazla bir video. Videodaki ölçülebilir iddialar yayından sonra 48 saat içinde kilitlenir ve aynı sorular AI modellerine sorulur.
+- Altı uzman vardır; liste ilk `expert_sample` kaydından sonra değişmez. Uzman başına haftada en fazla bir video. Videodaki ölçülebilir iddialar yayından sonra 48 saat içinde kilitlenir ve aynı sorular AI modellerine sorulur.
 - İki tarafın ortak bazı, kilidin TSA anından sonraki ilk kapanıştır.
 - Koşullu, vadesiz veya başkasından aktarılan iddialar puanlanmaz, sayıları verilir.
 - Puanlananların yanında puanlanmayanların nedenleri, eşleşen soru sayısı ve tekil varlık × vade günü sayısı yazılır.

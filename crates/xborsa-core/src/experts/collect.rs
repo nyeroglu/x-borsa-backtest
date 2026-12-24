@@ -1,4 +1,4 @@
-//! Yayın örneklemi ve dış istemciler. Etik onay ve seri başlangıcı denetlenmeden çalışmaz.
+//! Yayın örneklemi ve dış istemciler.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{
-    DIR, config, load, random_hex,
+    DIR, load, random_hex,
     rules::{CODES, Claim, Config, days},
     save,
 };
@@ -22,48 +22,6 @@ use crate::ledger::{list_of, sha256_hex, str_of};
 
 pub const YOUTUBE_URL: &str = "https://www.googleapis.com/youtube/v3";
 pub const GEMINI_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
-const APPROVAL: &str = "ethics-approval.json";
-
-/// Yalnız [`approval`] üretir; istemciler bunu ister.
-#[derive(Debug, Serialize)]
-pub struct Approval {
-    approved_on: Date,
-    document_sha256: String,
-    #[serde(skip)]
-    pub(super) start: Date,
-}
-
-/// Seri, onaydan sonraki ilk ISO haftasında başlar.
-pub(super) fn first_week(approved_on: Date, cfg: &Config) -> Result<Date> {
-    let ahead = 7 - i64::from(approved_on.weekday().to_monday_zero_offset());
-    Ok(approved_on.checked_add(days(ahead))?.max(cfg.first_monday))
-}
-
-pub fn approval(root: &Path, now: Timestamp) -> Result<Approval> {
-    #[derive(Deserialize)]
-    struct File {
-        approved_on: Date,
-        document_sha256: String,
-    }
-    let cfg = config(root)?;
-    let file: File =
-        load(&root.join(DIR).join(APPROVAL)).context("etik onay kaydı yok; video toplanmaz")?;
-    let hash = &file.document_sha256;
-    ensure!(
-        hash.len() == 64 && hex::decode(hash).is_ok(),
-        "etik onay belgesinin özeti geçersiz"
-    );
-    let start = first_week(file.approved_on, &cfg)?;
-    ensure!(
-        cfg.day(now)? >= start,
-        "uzman serisi {start} haftasında başlar"
-    );
-    Ok(Approval {
-        approved_on: file.approved_on,
-        document_sha256: file.document_sha256,
-        start,
-    })
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,7 +45,7 @@ pub(super) fn people(root: &Path) -> Result<(Vec<Person>, String)> {
     let file: File = load(&path)?;
     ensure!(
         file.experts.iter().map(|p| p.code.as_str()).eq(CODES) && file.salt.len() == 64,
-        "people.json: U1–U4 ve 32 baytlık tuz gerekir"
+        "people.json: U1–U6 ve 32 baytlık tuz gerekir"
     );
     Ok((file.experts, sha256_hex(&fs::read(path)?)))
 }
@@ -111,7 +69,7 @@ pub(super) struct Period {
 }
 
 /// Taranacak dönemler: 2026 ayları ve başlamış seri haftaları.
-pub(super) fn periods(cfg: &Config, start: Date, today: Date) -> Result<Vec<Period>> {
+pub(super) fn periods(cfg: &Config, today: Date) -> Result<Vec<Period>> {
     let mut out = Vec::new();
     for month in 1..=12 {
         let from = Date::new(cfg.history_year, month, 1)?;
@@ -121,7 +79,7 @@ pub(super) fn periods(cfg: &Config, start: Date, today: Date) -> Result<Vec<Peri
             to: from.checked_add(1.month())?,
         });
     }
-    let mut from = start;
+    let mut from = cfg.first_monday;
     while from <= today.min(cfg.last_published) {
         let to = from.checked_add(days(7))?;
         let id = from.strftime("%G-W%V").to_string();
@@ -286,7 +244,7 @@ pub struct YouTube {
 }
 
 impl YouTube {
-    pub fn new(_: &Approval, base_url: String, key: String) -> Result<Self> {
+    pub fn new(base_url: String, key: String) -> Result<Self> {
         let http = client(60)?;
         Ok(Self {
             base_url,
@@ -402,7 +360,7 @@ pub struct Gemini {
 }
 
 impl Gemini {
-    pub fn new(_: &Approval, base_url: String, key: String) -> Result<Self> {
+    pub fn new(base_url: String, key: String) -> Result<Self> {
         let http = client(900)?;
         Ok(Self {
             base_url,
@@ -459,7 +417,7 @@ pub(super) fn parse_claims(raw: &str) -> Result<Vec<Claim>> {
 mod tests {
     use jiff::civil::date;
 
-    use super::{super::tests::*, *};
+    use super::{super::config, super::tests::*, *};
 
     #[test]
     fn turkish_titles_match() {
@@ -499,33 +457,19 @@ mod tests {
     }
 
     #[test]
-    fn no_collection_without_ethics_approval() {
-        let dir = root();
-        let at = |text: &str| approval(dir.path(), ts(text));
-        assert!(at("2027-06-01T00:00:00Z").is_err());
-        approve(dir.path());
-        // Seri 25 Ocak pazartesi, Türkiye saatiyle başlar.
-        assert!(at("2027-01-24T20:59:59Z").is_err());
-        assert!(at("2027-01-24T21:00:00Z").is_ok());
-        let cfg = config(dir.path()).unwrap();
-        assert_eq!(
-            first_week(date(2026, 12, 1), &cfg).unwrap(),
-            date(2027, 1, 4)
-        );
-        let monday = date(2027, 1, 25);
-        assert_eq!(first_week(monday, &cfg).unwrap(), date(2027, 2, 1));
-        let all = periods(&cfg, monday, date(2028, 1, 1)).unwrap();
+    fn weeks_run_from_first_monday_to_last_published() {
+        let cfg = config(root().path()).unwrap();
+        let all = periods(&cfg, date(2028, 1, 1)).unwrap();
         assert_eq!(
             (&*all[12].id, &*all.last().unwrap().id),
-            ("2027-W04", "2027-W49")
+            ("2027-W01", "2027-W49")
         );
     }
 
     #[test]
     fn youtube_reads_every_page() {
-        let dir = root();
         let mock = Mock::start(youtube_reply);
-        let youtube = YouTube::new(&approve(dir.path()), mock.url.clone(), KEY.into()).unwrap();
+        let youtube = YouTube::new(mock.url.clone(), KEY.into()).unwrap();
         let mut who = Person {
             code: "U1".into(),
             name: String::new(),

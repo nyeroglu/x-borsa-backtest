@@ -17,10 +17,8 @@ use jiff::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-pub use collect::{
-    Approval, GEMINI_URL, Gemini, Video, YOUTUBE_URL, YouTube, approval, pick_video, title_matches,
-};
-use collect::{Chosen, Sample, audit_sample, first_week, parse_claims, people, periods, scan};
+use collect::{Chosen, Sample, audit_sample, parse_claims, people, periods, scan};
+pub use collect::{GEMINI_URL, Gemini, Video, YOUTUBE_URL, YouTube, pick_video, title_matches};
 use rules::{Asset, CODES, Calendar, INSUFFICIENT, Item, Kind, LAST_MATURITY, Row, evaluate};
 pub use rules::{Claim, Config, Pair, Proof, comparison};
 use rules::{days, dedup, hours, summary, utc_day};
@@ -144,14 +142,6 @@ struct SampleEvent {
     period: Safe,
     detail_sha256: Safe,
     people_sha256: Safe,
-    ethics: Ethics,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Ethics {
-    approved_on: Date,
-    document_sha256: Safe,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1045,8 +1035,12 @@ fn settlement(
 /// durdurmaz; hatalar döndürülür.
 pub fn run(ledger: &Ledger, now: Timestamp, sources: &Sources) -> Result<Vec<String>> {
     let root = &ledger.root;
-    let approval = approval(root, now)?;
     let cfg = config(root)?;
+    ensure!(
+        cfg.day(now)? >= cfg.first_monday,
+        "uzman serisi {} haftasında başlar",
+        cfg.first_monday
+    );
     let state = ledger.state()?;
     ensure!(
         state.series.contains("weekly-2027"),
@@ -1067,7 +1061,7 @@ pub fn run(ledger: &Ledger, now: Timestamp, sources: &Sources) -> Result<Vec<Str
         Err(e) => problems.push(format!("{what}: {e:#}")),
     };
     let mut history = Vec::new();
-    for period in periods(&cfg, approval.start, cfg.day(now)?)? {
+    for period in periods(&cfg, cfg.day(now)?)? {
         let published = state.experts.samples.contains(&period.id);
         let path = root.join(DIR).join(format!("sample/{}.json", period.id));
         let sample = if published {
@@ -1089,7 +1083,6 @@ pub fn run(ledger: &Ledger, now: Timestamp, sources: &Sources) -> Result<Vec<Str
                     "period": period.id,
                     "detail_sha256": sha,
                     "people_sha256": people_sha256,
-                    "ethics": approval,
                 }))
             });
             publish("expert_sample", &period.id, payload);
@@ -1164,11 +1157,6 @@ fn audit_with(root: &Path, state: &State, ev: &Event, proofs: &Proofs) -> Result
         "expert_sample" => {
             let e: SampleEvent = event(payload)?;
             let cfg = config(root)?;
-            let first = first_week(e.ethics.approved_on, &cfg)?;
-            ensure!(
-                !e.period.0.contains('W') || e.period.0 >= first.strftime("%G-W%V").to_string(),
-                "örneklem etik onaydan önce"
-            );
             let sample: Sample = detail(root, &e.detail_sha256.0)?;
             let (people, sha256) = people(root)?;
             audit_sample(&sample, &people, &cfg)?;
@@ -1290,12 +1278,6 @@ mod tests {
             fs::copy(from.join(name), to.join(name)).unwrap();
         }
         dir
-    }
-
-    pub fn approve(root: &Path) -> Approval {
-        let file = json!({"approved_on": "2027-01-20", "document_sha256": "a".repeat(64)});
-        save(&root.join(DIR).join("ethics-approval.json"), &file).unwrap();
-        approval(root, ts("2027-02-01T00:00:00Z")).unwrap()
     }
 
     pub fn claim(asset: Asset, up: bool, maturity: Date) -> Claim {
@@ -1463,7 +1445,8 @@ mod tests {
         let expert = |code: &str, name: &str| json!({"code": code, "name": name, "channels": ["kanal"], "query": null});
         let people = json!({"salt": "c".repeat(64), "experts": [
             expert("U1", "Birinci Gizliad"), expert("U2", "İkinci Gizliad"),
-            expert("U3", "Üçüncü Gizliad"), expert("U4", "Dördüncü Gizliad")]});
+            expert("U3", "Üçüncü Gizliad"), expert("U4", "Dördüncü Gizliad"),
+            expert("U5", "Beşinci Gizliad"), expert("U6", "Altıncı Gizliad")]});
         save(&root.join(DIR).join("people.json"), &people).unwrap();
     }
 
@@ -1528,11 +1511,10 @@ mod tests {
         let dir = root();
         let root = dir.path();
         let cfg = config(root).unwrap();
-        let approval = approve(root);
         write_people(root);
         let (tube, google) = (Mock::start(youtube_reply), Mock::start(gemini_reply));
-        let youtube = YouTube::new(&approval, tube.url.clone(), KEY.into()).unwrap();
-        let gemini = Gemini::new(&approval, google.url.clone(), KEY.into()).unwrap();
+        let youtube = YouTube::new(tube.url.clone(), KEY.into()).unwrap();
+        let gemini = Gemini::new(google.url.clone(), KEY.into()).unwrap();
         let prompts = RefCell::new(Vec::new());
         let runner = |argv: &[String], prompt: &str, _: Duration| {
             prompts.borrow_mut().push(prompt.to_owned());
@@ -1549,13 +1531,10 @@ mod tests {
 
         // Örneklem ve kilit. Seçim ve ilk geçerli Gemini yanıtı değişmez.
         let now = ts("2027-02-02T06:00:00Z");
-        let week = periods(&cfg, approval.start, cfg.day(now).unwrap())
-            .unwrap()
-            .pop()
-            .unwrap();
+        let week = periods(&cfg, cfg.day(now).unwrap()).unwrap().pop().unwrap();
         let mut sample = scan(root, &cfg, &week, now, &youtube).unwrap();
         let again = scan(root, &cfg, &week, now, &youtube).unwrap();
-        assert_eq!((again.picked.len(), &again.picked), (4, &sample.picked));
+        assert_eq!((again.picked.len(), &again.picked), (6, &sample.picked));
         audit_sample(&sample, &people(root).unwrap().0, &cfg).unwrap();
         let mut pick = sample.picked.remove(0);
         assert!(audit_sample(&sample, &people(root).unwrap().0, &cfg).is_err());
@@ -1708,10 +1687,9 @@ mod tests {
     fn three_bad_extractions_lock_an_empty_list() {
         let dir = root();
         let root = dir.path();
-        let approval = approve(root);
         write_people(root);
         let google = Mock::start(|_| json!({"candidates": [{"finishReason": "MAX_TOKENS"}]}));
-        let gemini = Gemini::new(&approval, google.url.clone(), KEY.into()).unwrap();
+        let gemini = Gemini::new(google.url.clone(), KEY.into()).unwrap();
         let pick = Chosen {
             lock_id: "1".repeat(32),
             code: "U1".into(),

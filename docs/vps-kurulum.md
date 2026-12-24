@@ -83,13 +83,42 @@ Ralli tahminini Mac'in anahtarı imzaladı. Özel anahtar taşınmaz: VPS kendi 
 
 Son an: ilk tahmin pazarı 3 Ocak 2027, 21:00 UTC. Eğitim verisi 25 Aralık 2026'da bittiğinden geçmiş 26 Aralık 03:00 TSİ'den sonra indirilir.
 
+$10 sınırı `private/x_cost.jsonl` dosyasından, indirilen sayfalar `private/x_cache/` klasöründen izlenir. Bu ikisi tek makinede tutulur; yoksa harcama sıfırdan sayılır ve geçmiş yeniden satın alınır.
+
+### A. X verisi Mac'te indirildiyse
+
+`x probe`, `x history` ve `weekly train` VPS'te **yeniden çalıştırılmaz**. Veri, VPS'te ilk X isteğinden ve zamanlayıcılardan önce taşınır. Mac'te, depo klasöründe:
+
+```sh
+COPYFILE_DISABLE=1 tar -C private -cz x_cache x_cost.jsonl raw | ssh root@SUNUCU '
+  set -e; cd /opt/xborsa/private
+  if [ -e x_cost.jsonl ] || [ -e x_cache ]; then echo "VPS üzerinde X verisi var; durun" >&2; exit 1; fi
+  tar -xz --no-same-owner
+  chown -R xborsa:xborsa x_cache x_cost.jsonl raw'
+```
+
+İki makinede sonuçlar aynı olmalıdır:
+
+```sh
+ozet='find x_cache x_cost.jsonl raw -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum'
+(cd private && sh -c "$ozet"); ssh root@SUNUCU "cd /opt/xborsa/private && $ozet"
+```
+
+Aynıysa Mac'in artık X isteği göndermemesi için token'ı silin: `rm private/credentials/x-bearer`. `private/keys/` taşınmaz; VPS'in kendi anahtarı vardır (3. bölüm).
+
+Model dosyası Mac'te üretildiyse aşağıdaki `git add`, `commit` ve `push` adımları da Mac'te yapılır; VPS'te yalnız `xborsa-run weekly register` çalıştırılır.
+
+### B. Mac'te hiç X isteği gönderilmediyse
+
 ```sh
 xborsa-run x probe      # $0.06; hata veya sıfır toplam varsa durun
 xborsa-run x history    # yaklaşık $5.64
 xborsa-run weekly train # configs/weekly-2027-models.json yazar
 ```
 
-Dosyayı inceleyin, sonra gönderin ve seriyi kaydedin. Kayıt geri alınamaz; önce takvim, kontratlar ve analiz planı son hâlini almış olmalıdır.
+### Kayıt
+
+Model dosyasını inceleyin, sonra gönderin ve seriyi kaydedin. Kayıt geri alınamaz; önce takvim, kontratlar ve analiz planı son hâlini almış olmalıdır.
 
 ```sh
 sudo -iu xborsa git -C /opt/xborsa add configs/weekly-2027-models.json

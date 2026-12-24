@@ -182,7 +182,7 @@
 {#snippet wrongs()}
 	<Counters {counts} />
 	{#if data.weekly.length}<Register data={data.weekly} names={data.names} />
-	{:else}<p>Haftalık seri 3 Ocak 2027’de başlar. Her yanlış ve her kaçırılan tahmin bu satırda sayılacak.</p>{/if}
+	{:else}<p>Haftalık seri 27 Aralık 2026’da başlar. Her yanlış ve her kaçırılan tahmin bu satırda sayılacak.</p>{/if}
 {/snippet}
 
 {#snippet main()}

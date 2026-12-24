@@ -81,7 +81,7 @@ Ralli tahminini Mac'in anahtarı imzaladı. Özel anahtar taşınmaz: VPS kendi 
 
 ## 4. Haftalık seriyi hazırlama
 
-Son an: ilk tahmin pazarı 3 Ocak 2027, 21:00 UTC. Eğitim verisi 25 Aralık 2026'da bittiğinden geçmiş 26 Aralık 03:00 TSİ'den sonra indirilir.
+Son an: ilk tahmin pazarı 27 Aralık 2026, 21:00 UTC. Eğitim verisi 18 Aralık 2026'da biter.
 
 $10 sınırı `private/x_cost.jsonl` dosyasından, indirilen sayfalar `private/x_cache/` klasöründen izlenir. Bu ikisi tek makinede tutulur; yoksa harcama sıfırdan sayılır ve geçmiş yeniden satın alınır.
 

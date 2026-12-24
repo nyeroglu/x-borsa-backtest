@@ -7,7 +7,7 @@ Bu dosya ilk haftalık tahminden önce imzalanır ve sonra değiştirilmez.
 52 hafta boyunca her hafta 17 varlık için aynı soru sorulur: haftanın son kapanışı, önceki haftanın son kapanışından yüksek mi? Eşitlik "yükselmedi" sayılır.
 
 - **Varlıklar:** S&P 500, BIST 100 ve 15 emtia vadeli kontratı.
-- **Son an:** haftadan önceki pazar 21:00 UTC (pazartesi 00:00 TSİ). Tahmin pazarları 3 Ocak – 26 Aralık 2027. Tarihlerin tamamı `configs/weekly-2027.csv` dosyasındadır.
+- **Son an:** haftadan önceki pazar 21:00 UTC (pazartesi 00:00 TSİ). Tahmin pazarları 27 Aralık 2026 – 19 Aralık 2027. Tarihlerin tamamı `configs/weekly-2027.csv` dosyasındadır.
 - **Baz ve bitiş:** borsanın kendi takvimindeki haftanın son seansı. Cuma tatilse önceki seans.
 - Tahmin piyasa kapalıyken yapılır. Baz fiyatından işlem yapılamayabilir; sonuç kazanç olarak sunulmaz.
 
@@ -36,8 +36,10 @@ Haftada 87, yılda 4.524 tahmin hücresi vardır. `llm_median`, zamanında kanı
   - `bull = ln((P + 1) / (N + 1))`; `bull_dev`: `bull` eksi 26 haftalık ortalaması; `bull_chg`: `bull` eksi önceki hafta
 - X sayımları gönderi metnini okumaz. Sorgular `configs/x-queries.json` dosyasındadır; kelime eşleşmesi alaycı veya olumsuzlanmış ifadeyi ayırt etmez. Geçmiş sayımlarda sonradan silinen gönderiler bulunmaz, canlı sayımlarda bulunur.
 - Ceza ağırlığı `alpha ∈ {100, 10, 1}`, genişleyen pencereli ileri doğrulamada en düşük ortalama Brier'e göre seçilir: endekste son 104, emtiada son 26 hafta. Eşitlikte büyük olan seçilir.
-- Modeller 25 Aralık 2026'ya kadarki veriyle eğitilir ve 52 hafta değiştirilmez. Katsayılar, `p0` değerleri ve 2023–2026 ileri doğrulama sonucu `configs/weekly-2027-models.json` dosyasındadır. Sonuç kötü olsa da kayıt yapılır.
+- Modeller 18 Aralık 2026'ya kadarki veriyle eğitilir ve 52 hafta değiştirilmez. Katsayılar, `p0` değerleri ve 2023–2026 ileri doğrulama sonucu `configs/weekly-2027-models.json` dosyasındadır. Sonuç kötü olsa da kayıt yapılır.
 - Emtia modeli iki yıldan kısa bir geçmişle eğitilir ve o dönemde kontratların vadesi daha uzaktı.
+
+- Kayıttan önce, 24 Aralık 2026'da, geçmiş testin sonucu görüldü: hiçbir endeks modeli sabit oranı geçmedi. Emtia modelinin son 26 haftada yön isabeti %44, ortalama Brier'i 0,2518 oldu (sabit 0,50: 0,2500). Zayıf ceza (10, 1, 0), katsayıları 3, 5 ve 10 ile çarpma ve 2010'dan başlayan sürekli kontrat verisi de denendi; hiçbiri 0,50'yi geçmedi ve model değiştirilmedi. Aynı gün başlangıç bir hafta öne alındı ve eğitim sonu 25 Aralık'tan 18 Aralık'a çekildi.
 
 ### AI modelleri
 

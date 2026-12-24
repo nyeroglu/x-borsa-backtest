@@ -366,10 +366,7 @@ fn run(cli: Cli) -> Result<u8> {
             println!("{}", experts::correct_coding(&ledger, &file, &source)?);
         }
         Cmd::Qwen(Qwen::Input) => {
-            println!(
-                "{}",
-                qwen::build_input(&root, &weekly::replay_closes(&root)?)?
-            );
+            println!("{}", qwen::build_input(&root, &qwen::closes(&root)?)?);
         }
         Cmd::Qwen(Qwen::Replay { out, url, repeat }) => {
             let run = if repeat { qwen::repeat } else { qwen::replay };
@@ -379,7 +376,7 @@ fn run(cli: Cli) -> Result<u8> {
             println!("{:#?}", qwen::compare(&first, &second)?);
         }
         Cmd::Qwen(Qwen::Score { answers }) => {
-            let result = qwen::score(&root, &answers, &weekly::replay_closes(&root)?)?;
+            let result = qwen::score(&root, &answers, &qwen::closes(&root)?)?;
             fs::create_dir_all(root.join("results"))?;
             fs::write(
                 root.join("results/qwen.json"),

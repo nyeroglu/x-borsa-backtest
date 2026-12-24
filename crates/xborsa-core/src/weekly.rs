@@ -297,23 +297,21 @@ pub fn index_rows(
     Ok((full, pre))
 }
 
-/// Qwen yeniden oynatmasının 17 fiyat serisi: iki endeks 2019'dan, emtiada ilk canlı
-/// hafta için seçilen kontratlar.
-pub fn replay_closes(root: &Path) -> Result<BTreeMap<String, Closes>> {
-    let cfg = config(root)?;
+/// Qwen yeniden oynatmasının 17 fiyat serisi: iki endeks 2019'dan, emtiada `target` haftası
+/// için seçilen kontratlar.
+pub fn replay_closes(root: &Path, until: Date, target: Date) -> Result<BTreeMap<String, Closes>> {
     let table = contracts::load(root)?;
-    let friday = cfg.first_sunday.checked_add(5.days())?;
     let mut out = BTreeMap::new();
     for asset in INDEXES {
-        let got = index_closes(asset, date(2018, 9, 1), cfg.train_until, root)?;
-        out.insert(asset.to_owned(), bounded(got.closes, cfg.train_until)?);
+        let got = index_closes(asset, date(2018, 9, 1), until, root)?;
+        out.insert(asset.to_owned(), bounded(got.closes, until)?);
     }
     for code in CODES {
-        let c = contracts::select(&table, code, friday)
+        let c = contracts::select(&table, code, target)
             .with_context(|| format!("{code}: kontrat yok"))?;
         let raw = root.join("private/raw");
-        let got = prices::yahoo_daily(&c.yahoo, date(2024, 1, 1), cfg.train_until, &raw)?;
-        out.insert(code.to_owned(), bounded(got.closes, cfg.train_until)?);
+        let got = prices::yahoo_daily(&c.yahoo, date(2024, 1, 1), until, &raw)?;
+        out.insert(code.to_owned(), bounded(got.closes, until)?);
     }
     Ok(out)
 }
@@ -1507,7 +1505,9 @@ mod tests {
             .sum();
         assert_eq!(cells, 4524);
         let weeks: Vec<&str> = slots.iter().step_by(17).map(|s| s.week.as_str()).collect();
-        let expected: Vec<String> = (1..=52).map(|w| format!("2027-W{w:02}")).collect();
+        let expected: Vec<String> = std::iter::once("2026-W53".to_owned())
+            .chain((1..=51).map(|w| format!("2027-W{w:02}")))
+            .collect();
         assert_eq!(weeks, expected);
         let find = |week: &str, asset: &str| {
             let s = slots
@@ -1518,6 +1518,10 @@ mod tests {
         };
         // 1 Ocak ve 26 Mart 2027 cuma tatilleri.
         assert_eq!(
+            find("2026-W53", "SP500"),
+            (date(2026, 12, 24), date(2026, 12, 31))
+        );
+        assert_eq!(
             find("2027-W01", "SP500"),
             (date(2026, 12, 31), date(2027, 1, 8))
         );
@@ -1526,8 +1530,8 @@ mod tests {
             (date(2027, 3, 19), date(2027, 3, 25))
         );
         assert_eq!(find("2027-W13", "GC").0, date(2027, 3, 25));
-        assert_eq!(slots[0].deadline.to_string(), "2027-01-03T21:00:00Z");
-        assert_eq!(slots[883].deadline.to_string(), "2027-12-26T21:00:00Z");
+        assert_eq!(slots[0].deadline.to_string(), "2026-12-27T21:00:00Z");
+        assert_eq!(slots[883].deadline.to_string(), "2027-12-19T21:00:00Z");
     }
 
     #[test]

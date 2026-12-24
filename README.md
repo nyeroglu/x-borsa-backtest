@@ -14,6 +14,12 @@ Anahtar parmak izi (açık anahtarın SubjectPublicKeyInfo DER biçiminin SHA-25
 3abc45315623cc3b4bd1a039e02aff54257481de7312cf6973fd108448c2da33
 ```
 
+Haftalık seriyi sunucunun kendi anahtarı imzalar. Yetki, ilk anahtarla imzalanan `key_add` olayıyla devredilir. Sunucu anahtarının parmak izi:
+
+```
+a428056202c5908926d73bd8bb1934330ca1c01a6f04c8df5f17022985be4f3a
+```
+
 ## Kurulum ve doğrulama
 
 Gerekenler: Rust 1.99.1, `openssl` 3 veya üstü, `git`.
@@ -35,7 +41,7 @@ docker run --rm -v "$PWD:/repo:ro" xborsa verify --online --source
 
 Çıkış kodu: `0` geçti, `1` hata var, `2` denetlenemedi (Rekor araması yanıt vermedi veya eksik yanıt verdi). `2` geçti sayılmaz.
 
-Çıktıdaki `ANAHTAR` satırı yukarıdaki parmak iziyle aynı olmalıdır.
+Çıktıdaki `ANAHTAR` satırları yukarıdaki parmak izleriyle aynı olmalıdır.
 
 Komut şunları denetler: olay sırası ve zincir, imzalar, zaman damgalarının özeti, nonce değeri ve sertifika zinciri, Rekor kaydının imzası ve dahil olma kanıtı, tahminin son andan önce damgalanması, planlanan her hücrede tek kayıt bulunması ve Rekor'da defter dışı kayıt olmaması.
 

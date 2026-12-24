@@ -63,6 +63,13 @@ struct Week {
     missing: BTreeMap<String, String>,
 }
 
+/// Son hedef haftaya kadarki 17 fiyat serisi.
+pub fn closes(root: &Path) -> Result<BTreeMap<String, Closes>> {
+    let (cfg, _) = config(root)?;
+    let until = cfg.last_monday.checked_add(4.days())?;
+    weekly::replay_closes(root, until, cfg.contract_target)
+}
+
 /// `artifacts/qwen/input.json` dosyasını yazar ve özetini döndürür.
 ///
 /// Anahtarlar `configs/qwen-replay.json` içindeki 17 varlık kodudur. Emtia serileri

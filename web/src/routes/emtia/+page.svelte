@@ -23,7 +23,7 @@
 	<div class="empty">
 		<p><strong>Haftalık seri henüz kaydedilmedi.</strong></p>
 		<p>
-			Plana göre ilk tahmin 3 Ocak 2027 Pazar günü yapılır ve seri 52 hafta sürer. Aşağıdaki tablo o günden
+			Plana göre ilk tahmin 27 Aralık 2026 Pazar günü yapılır ve seri 52 hafta sürer. Aşağıdaki tablo o günden
 			sonra dolar.
 		</p>
 	</div>

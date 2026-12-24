@@ -1,8 +1,8 @@
 {
   "series": "weekly-2027",
-  "first_sunday": "2027-01-03",
+  "first_sunday": "2026-12-27",
   "weeks": 52,
-  "train_until": "2026-12-25",
+  "train_until": "2026-12-18",
   "x_from": "2019-01-05",
   "llm_slots": ["llm_deepseek", "llm_gpt", "llm_gemini"],
   "names": {

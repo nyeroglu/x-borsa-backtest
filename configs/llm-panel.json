@@ -60,7 +60,7 @@
         "--model",
         "google/gemini-4-argon",
         "--thinking",
-        "high",
+        "medium",
         "--no-tools",
         "--no-session",
         "--no-context-files",

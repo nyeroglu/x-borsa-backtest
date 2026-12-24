@@ -50,7 +50,7 @@ Komut şunları denetler: olay sırası ve zincir, imzalar, zaman damgalarının
 | Seri | Plan | Son an |
 |---|---|---|
 | Noel Baba rallisi 2026 | [docs/analysis-plan-santa.md](docs/analysis-plan-santa.md) | 24 Aralık 2026 17:00 TSİ |
-| 2027 haftalık serisi (kayıttan önce taslak) | [docs/analysis-plan-weekly.md](docs/analysis-plan-weekly.md) | Her hafta pazartesi 00:00 TSİ |
+| 2027 haftalık serisi | [docs/analysis-plan-weekly.md](docs/analysis-plan-weekly.md), ek analizler: [docs/ek-analiz-plani.md](docs/ek-analiz-plani.md) | Her hafta pazartesi 00:00 TSİ |
 
 Haftalık seride 2 endeks ve 15 emtia için 52 hafta boyunca basit fiyat modelleri, X gönderi sayımı ekli model ve üç yapay zekâ modeli karşılaştırılır.
 

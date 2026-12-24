@@ -1036,11 +1036,10 @@ fn settlement(
 pub fn run(ledger: &Ledger, now: Timestamp, sources: &Sources) -> Result<Vec<String>> {
     let root = &ledger.root;
     let cfg = config(root)?;
-    ensure!(
-        cfg.day(now)? >= cfg.first_monday,
-        "uzman serisi {} haftasında başlar",
-        cfg.first_monday
-    );
+    if cfg.day(now)? < cfg.first_monday {
+        eprintln!("uzman serisi {} haftasında başlar", cfg.first_monday);
+        return Ok(Vec::new());
+    }
     let state = ledger.state()?;
     ensure!(
         state.series.contains("weekly-2027"),

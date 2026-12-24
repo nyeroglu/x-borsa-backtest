@@ -108,5 +108,5 @@
 	.group { text-align: right; border-bottom: 1px solid var(--rule); }
 	thead tr:last-child th:last-child { padding-right: 0.9rem; }
 	td.n, th.n { padding-left: 0.6rem; }
-	tbody th { position: sticky; left: 0; background: var(--paper); }
+	thead tr:first-child th:first-child, tbody th { position: sticky; left: 0; background: var(--paper); }
 </style>

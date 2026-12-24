@@ -81,7 +81,7 @@
 	<section>
 		<h2>Haftalık seri, bir bakışta</h2>
 		<Register data={mapCells(data.targets)} names={data.names} />
-		<p class="note">Her kare bir haftanın bir varlığıdır ve resmî tahminin durumunu gösterir.</p>
+		<p class="note">Her kare bir haftanın bir varlığıdır ve resmî tahminin durumunu gösterir. Tekil hedefleri incelemek için aşağıdaki süzgeçleri kullanabilirsiniz.</p>
 	</section>
 {/if}
 

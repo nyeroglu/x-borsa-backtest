@@ -14,7 +14,8 @@
 		['hipotez', 'H1 ve H2 nasıl sınanır?'],
 		['sayaclar', 'Sayaçların anlamı'],
 		['sinirlar', 'Sınırlar'],
-		['dogrulama', 'Kendiniz doğrulayın']
+		['dogrulama', 'Kendiniz doğrulayın'],
+		['belgeler', 'Analiz planları']
 	];
 	const FORECASTERS = [
 		['Tarihsel oran', 'Yalnız Noel Baba rallisi', '(yükselen + 1) / (yıl + 2)'],
@@ -155,6 +156,17 @@
 		<dt>Çıkış kodu</dt><dd>0 geçti, 1 hata var, 2 denetlenemedi. 2 geçti sayılmaz.</dd>
 	</dl>
 	<p>Ayrıntılar ve lisanslar <a href={REPO}>depodadır</a>.</p>
+</section>
+
+<section id="belgeler">
+	<h2>Analiz planları</h2>
+	<p>Önceden sabitlenen analiz planları ve kodlama kuralları doğrudan depodan okunabilir:</p>
+	<ul>
+		<li><a href="{REPO}/blob/main/docs/analysis-plan-santa.md">Noel Baba rallisi 2026 analiz planı</a></li>
+		<li><a href="{REPO}/blob/main/docs/analysis-plan-weekly.md">2027 haftalık serisi analiz planı</a></li>
+		<li><a href="{REPO}/blob/main/docs/ek-analiz-plani.md">2027 haftalık serisi ek (ikincil) analiz planı</a></li>
+		<li><a href="{REPO}/blob/main/docs/uzman-kodlama-rehberi.md">Uzman yayınlarını kodlama rehberi</a></li>
+	</ul>
 </section>
 
 <style>

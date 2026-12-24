@@ -21,7 +21,6 @@
 
 <svelte:head>
 	<title>Önceden imzalanan piyasa tahminleri</title>
-	<meta name="description" content="Sonuç belli olmadan imzalanan piyasa tahminleri ve sonradan denetimi." />
 </svelte:head>
 
 <h1>Sonuç belli olmadan imzalanan piyasa tahminleri</h1>

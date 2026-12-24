@@ -81,7 +81,17 @@ thead th { border-bottom: 1.5px solid var(--rule-strong); font-weight: 600; font
 tbody th { font-weight: 600; }
 th:last-child, td:last-child { padding-right: 0; }
 .n { text-align: right; white-space: nowrap; }
-.scroll { overflow-x: auto; max-width: 100%; }
+.scroll {
+	overflow-x: auto;
+	max-width: 100%;
+	-webkit-overflow-scrolling: touch;
+	background:
+		linear-gradient(to left, var(--paper) 30%, transparent) 100% 0,
+		linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) 100% 0;
+	background-repeat: no-repeat;
+	background-size: 2rem 100%, 0.65rem 100%;
+	background-attachment: local, scroll;
+}
 
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; font: 0.9375rem/1.5 var(--sans); font-variant-numeric: tabular-nums; }
 .facts dt { color: var(--soft); }

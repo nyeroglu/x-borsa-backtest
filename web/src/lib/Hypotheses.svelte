@@ -26,6 +26,8 @@
 
 	function verdict(t: HypothesisTest): string {
 		if (t.supported) return 'Desteklendi: ortalama fark pozitif ve düzeltilmiş p değeri 0,05’in altında.';
+		if (t.mean! < 0 && t.p_holm! < 0.05)
+			return 'Desteklenmedi: ikinci model anlamlı biçimde daha kötü (düzeltilmiş p < 0,05).';
 		if (t.mean! <= 0) return 'Desteklenmedi: ortalama fark pozitif değil.';
 		return 'Desteklenmedi: düzeltilmiş p değeri 0,05’in altında değil.';
 	}

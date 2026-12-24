@@ -6,8 +6,12 @@ export const LIMITS = [
 	'Açıklanmamış başka bir anahtarla paralel bir zincir tutulduğu bu yöntemle dışlanamaz. Anahtarın parmak izi bu riski azaltmak için ilk kayıttan önce ilan edildi.',
 	'İmza, 5070 sayılı Kanun’daki nitelikli elektronik imza değildir.',
 	'Tek bir olay, tek bir varlık veya tek bir AI modeli için başarı hükmü verilmez.',
-	'Haftalık tahmin pazar günü yapılır; sonuç, işlem yapılarak elde edilebilir kazanç değildir.'
+	'Haftalık tahmin pazar günü yapılır; sonuç, işlem yapılarak elde edilebilir kazanç değildir.',
+	'AI panelinde 17 varlık sabit sırayla tek istemde sorulur ve istemde p0 referans olasılığı yer alır; örnekleme sıcaklığı komutta sabitlenmemiştir ve Gemini orta, diğer iki model yüksek düşünme bütçesiyle çalışır.',
+	'X sorguları gönderi metnini okumaz; alay, olumsuzlama ve bağlama göre yön değiştiren kelimeler (ör. hedef, alım, calls) ile alıntı veya bot paylaşımları süzülmez.'
 ];
+
+export const SITE_ORIGIN = 'https://nyeroglu.github.io/x-borsa-backtest';
 
 export const CLONE = `git clone https://github.com/nyeroglu/x-borsa-backtest
 cd x-borsa-backtest`;

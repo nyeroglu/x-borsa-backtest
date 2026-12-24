@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Forest from '#lib/Forest.svelte';
 	import { day, num, pValue, pct, signed, signedPct } from '#lib/format.ts';
+	import { REPO } from '#lib/ledger.ts';
 
 	let { data } = $props();
 	const s = $derived(data.retro.stocknet);
@@ -154,6 +155,7 @@
 				<dt>FinBERT revision</dt><dd><code>{s.hashes.finbert_revision}</code></dd>
 				<dt>Duygu puanları (SHA-256)</dt><dd><code>{s.hashes.sentiment_sha256}</code></dd>
 				<dt>Yapılandırma (SHA-256)</dt><dd><code>{s.hashes.config_sha256}</code></dd>
+				<dt>Sonuç dosyası</dt><dd><a href="{REPO}/blob/main/results/stocknet.json"><code>results/stocknet.json</code></a></dd>
 			</dl>
 		</details>
 	</section>
@@ -162,7 +164,7 @@
 {#if data.retro.index}
 	<section>
 		<h2>Endeks modelleri geçmişte ne yapardı?</h2>
-		<p>Son katsayılarla değil, her hafta yalnız geçmişi kullanan ileri doğrulamayla üretildi.</p>
+		<p>Son katsayılarla değil, her hafta yalnız geçmişi kullanan ileri doğrulamayla üretildi (<a href="{REPO}/blob/main/configs/weekly-2027-models.json"><code>configs/weekly-2027-models.json</code></a>).</p>
 		<div class="scroll">
 			<table>
 				<caption>Ortalama Brier skoru; küçükse daha iyidir.</caption>
@@ -209,7 +211,8 @@
 		</div>
 		<p class="note">
 			Etki, gerçek olasılığın sabit orandan kaç puan ayrıldığıdır. İki model eşit başarılıyken yanlışlıkla “desteklendi”
-			çıkma oranı en fazla {pct(Math.max(...power.null.flatMap((c) => c.main.support)))}.
+			çıkma oranı en fazla {pct(Math.max(...power.null.flatMap((c) => c.main.support)))}. Bütün satırlar
+			<a href="{REPO}/blob/main/results/power.json"><code>results/power.json</code></a> dosyasındadır.
 		</p>
 	</section>
 {/if}

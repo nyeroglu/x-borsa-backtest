@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { afterNavigate } from '$app/navigation';
 	import Hash from '#lib/Hash.svelte';
+	import LegalNotice from '#lib/LegalNotice.svelte';
 	import Theme from '#lib/Theme.svelte';
 	import { REPO } from '#lib/ledger.ts';
 	import { time } from '#lib/format.ts';
@@ -22,9 +23,12 @@
 		['/sunum', 'Sunum']
 	] as const;
 
+	let notice: LegalNotice;
 	let open = $state(false);
 	afterNavigate(() => (open = false));
 </script>
+
+<LegalNotice bind:this={notice} />
 
 {#if site.fixture}
 	<p class="banner fixture" role="alert">
@@ -66,6 +70,7 @@
 		<span>Üretim: {time(site.generated_at)}</span>
 		<span>Kanıt <code>xborsa verify</code> çıktısıdır.</span>
 		<span>Yatırım tavsiyesi değildir.</span>
+		<button class="legal" type="button" onclick={() => notice.show()}>Yasal uyarı <span lang="en">/ Legal notice</span></button>
 		<a href={REPO}>GitHub deposu</a>
 	</div>
 </footer>
@@ -90,6 +95,7 @@
 
 	footer { border-top: 1px solid var(--rule); font: 0.875rem/1.5 var(--sans); color: var(--soft); padding-block: 1.25rem; }
 	footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; }
+	.legal { min-height: 0; padding: 0; border: 0; background: none; color: var(--stamp); font: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
 	main.slides { padding: 0; }
 	footer.slides { padding-block: 0.5rem; font-size: 0.8125rem; }
 

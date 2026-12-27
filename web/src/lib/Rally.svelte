@@ -37,8 +37,8 @@
 				{s.y ? 'Yükseldi' : 'Yükselmedi'}, {signedPct(s.end.close / s.base.close - 1, 2)}
 				({price(s.base.close)} → {price(s.end.close)})
 			</dd>
-			<dt>Sanal bahis</dt>
-			<dd>{signed(s.bet_pnl ?? 0)} birim</dd>
+			<dt>Tahmin puanı</dt>
+			<dd>{signed(s.bet_pnl ?? 0)}</dd>
 			<dt>Fiyat kaynağı</dt>
 			<dd>{SETTLEMENTS[s.status]}</dd>
 		{:else if s}

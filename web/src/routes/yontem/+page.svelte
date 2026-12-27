@@ -9,7 +9,7 @@
 	const SECTIONS = [
 		['imza', 'Bir tahmin nasıl kilitlenir?'],
 		['zaman', 'Ne zaman “zamanında” sayılır?'],
-		['skor', 'Skor ve sanal bahis'],
+		['skor', 'Skor ve tahmin puanı'],
 		['tahminciler', 'Tahminciler'],
 		['hipotez', 'H1 ve H2 nasıl sınanır?'],
 		['sayaclar', 'Sayaçların anlamı'],
@@ -19,7 +19,7 @@
 	];
 	const FORECASTERS = [
 		['Tarihsel oran', 'Yalnız Noel Baba rallisi', '(yükselen + 1) / (yıl + 2)'],
-		['Sabit oran', 'Endeks ve emtia', 'Endekste geçmiş yükseliş oranı, emtiada %50. Aynı zamanda bahis eşiğidir (p0).'],
+		['Sabit oran', 'Endeks ve emtia', 'Endekste geçmiş yükseliş oranı, emtiada %50. Aynı zamanda puan eşiğidir (p0).'],
 		['Fiyat modeli', 'Endeks ve emtia', 'Son 5, 20 ve 60 seansın getirisi ve oynaklık. Katsayılar yıl boyunca dondurulur.'],
 		['Fiyat + X modeli', 'Yalnız endeks', 'Fiyat modeline X’teki gönderi sayısı, olumlu/olumsuz denge ve değişimi eklenir.'],
 		['DeepSeek, GPT, Gemini', 'Endeks ve emtia', 'Üçü de aynı metni alır: ad, tarih, son 61 kapanış, p0 ve soru. İlk geçerli yanıt bağlayıcıdır.'],
@@ -70,25 +70,25 @@
 </section>
 
 <section id="skor">
-	<h2>Skor ve sanal bahis</h2>
+	<h2>Skor ve tahmin puanı</h2>
 	<p>Bitiş kapanışı bazdan yüksekse sonuç 1, değilse 0’dır. Eşitlik “yükselmedi” sayılır.</p>
 	<dl class="facts">
 		<dt>Brier skoru</dt><dd>(olasılık − sonuç)². 0 kusursuzdur; her soruya %50 demek 0,25 verir.</dd>
 		<dt>Yön</dt><dd>Olasılık %50 veya üstündeyse “yükselir”, altındaysa “yükselmez”.</dd>
-		<dt>Bahis</dt><dd>Her hedefte resmî tahminle 1 sanal birim. Olasılık eşiğe (p0) eşit veya üstündeyse yükselişe, altındaysa yükselmemeye.</dd>
-		<dt>Doğru yükseliş</dt><dd>(1 − p0) / p0 birim kazanır.</dd>
-		<dt>Doğru yükselmedi</dt><dd>p0 / (1 − p0) birim kazanır.</dd>
-		<dt>Yanlış veya kaçırılmış</dt><dd>−1 birim.</dd>
+		<dt>Tahmin puanı</dt><dd>Her hedefte resmî tahmine verilir. Olasılık eşiğe (p0) eşit veya üstündeyse “yükselir”, altındaysa “yükselmez” diye puanlanır. Yalnız isabet ölçüsüdür; para yatırılmaz, ödül verilmez.</dd>
+		<dt>Doğru yükseliş</dt><dd>(1 − p0) / p0 puan alır.</dd>
+		<dt>Doğru yükselmedi</dt><dd>p0 / (1 − p0) puan alır.</dd>
+		<dt>Yanlış veya kaçırılmış</dt><dd>−1 puan.</dd>
 	</dl>
 	<h3>Eşik neden %50 değil?</h3>
 	<p>
-		Piyasa haftaların çoğunda yükseliyorsa “yükselir” demek kolaydır. Eşik bu kolaylığı fiyatlar; geçmiş oranı
-		aşmayan bir tahmin kazandırmaz.
+		Piyasa haftaların çoğunda yükseliyorsa “yükselir” demek kolaydır. Eşik bu kolaylığı hesaba katar; geçmiş oranı
+		aşmayan bir tahmin fazladan puan getirmez.
 	</p>
 	<p>
 		Örnek: tahmin %60, eşik %75 ve piyasa yükselmedi. %60 yükseliş dediği için <Status value="wrong" label="yön yanlıştır" />.
-		Ama %75’in altında kaldığı için bahis yükselmemeyedir ve 0,75 / 0,25 = <strong>+3 birim</strong> kazanır. Yön ve
-		bahis bu yüzden ayrı sayılır.
+		Ama %75’in altında kaldığı için “yükselmez” diye puanlanır ve 0,75 / 0,25 = <strong>+3 puan</strong> alır. Yön ve
+		puan bu yüzden ayrı sayılır.
 	</p>
 </section>
 
@@ -102,7 +102,7 @@
 			</tbody>
 		</table>
 	</div>
-	<p>Resmî tahmin, sanal bahsin oynandığı tahmindir: endekste fiyat + X modeli, emtiada fiyat modeli, rallide tarihsel oran.</p>
+	<p>Resmî tahmin, tahmin puanının hesaplandığı tahmindir: endekste fiyat + X modeli, emtiada fiyat modeli, rallide tarihsel oran.</p>
 </section>
 
 <section id="hipotez">
@@ -132,7 +132,7 @@
 		<dt>BEKLEYEN</dt><dd>Son anı gelmemiş veya sonucu henüz yazılmamış hücreler.</dd>
 		<dt>YÖN DOĞRU, YÖN YANLIŞ</dt><dd>Sonucu yazılmış tahminler.</dd>
 		<dt>DÜZELTİLEN</dt><dd>Sonucu belgeyle düzeltilen hedefler.</dd>
-		<dt>BAHİS NET</dt><dd>Bütün sanal bahislerin toplamı, birim olarak.</dd>
+		<dt>NET PUAN</dt><dd>Bütün tahmin puanlarının toplamı.</dd>
 	</dl>
 </section>
 
@@ -151,7 +151,7 @@
 	<h3>Çıktı nasıl okunur?</h3>
 	<dl class="facts">
 		<dt>KAYIT</dt><dd>Zincir, imzalar, damgalar, Rekor kanıtları, son anlar ve planlanan her hücrenin karşılığı. <code>--online</code>, Rekor’da defter dışı kayıt arar.</dd>
-		<dt>HESAP</dt><dd>Model olasılıkları, getiri, skor ve bahis yeniden hesaplanır.</dd>
+		<dt>HESAP</dt><dd>Model olasılıkları, getiri, skor ve tahmin puanı yeniden hesaplanır.</dd>
 		<dt>KAYNAK</dt><dd><code>--source</code>, kapanış fiyatlarını kaynaktan yeniden indirir.</dd>
 		<dt>Çıkış kodu</dt><dd>0 geçti, 1 hata var, 2 denetlenemedi. 2 geçti sayılmaz.</dd>
 	</dl>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { pct } from './format.ts';
 
-	/** Olasılık ekseni: dolu parça, tahminin bahis eşiğinden ne kadar uzak olduğunu gösterir. */
+	/** Olasılık ekseni: dolu parça, tahminin puan eşiğinden ne kadar uzak olduğunu gösterir. */
 	let { p, p0, mini = false }: { p: number; p0: number | null; mini?: boolean } = $props();
 	const from = $derived(p0 ?? p);
 	const at = (v: number) => `${v * 100}%`;
@@ -19,7 +19,7 @@
 		<svg
 			height="66"
 			role="img"
-			aria-label="Yükseliş olasılığı {pct(p)}{p0 === null ? '' : `, bahis eşiği ${pct(p0)}`}"
+			aria-label="Yükseliş olasılığı {pct(p)}{p0 === null ? '' : `, puan eşiği ${pct(p0)}`}"
 		>
 			<line x1="0" x2="100%" y1="36" y2="36" class="axis" />
 			{#each [0, 0.25, 0.5, 0.75, 1] as tick (tick)}

@@ -4,7 +4,7 @@ Sonuç belli olmadan imzalanan piyasa tahminleri ve bunların sonradan denetimi.
 
 Her tahmin bir olay dosyasıdır. Dosya imzalanır, bir önceki olaya özetle bağlanır, iki bağımsız kurumdan zaman damgası alır ve Sigstore Rekor'un herkese açık günlüğüne yazılır. Yanlış veya kaçırılmış tahmin de defterde kalır.
 
-**Yatırım tavsiyesi değildir.** Bahisler sanaldır.
+**Yatırım tavsiyesi değildir.** Puanlar yalnız tahminin isabetini ölçer; para yatırılmaz, ödül verilmez.
 
 ## İmza anahtarı
 

@@ -89,11 +89,11 @@
 						{#if s}<dt>Sonuç</dt><dd>{result}{change ? `, ${change}` : ''}</dd>
 							{#if s.y !== null}<dt>Fiyat kaynağı</dt><dd>{SETTLEMENTS[s.status]}</dd>{/if}
 						{/if}
-						<dt>Bahis eşiği (p0)</dt><dd>{target.p0 === null ? '—' : pct(target.p0)}</dd>
-						<dt>Sanal bahis</dt>
+						<dt>Puan eşiği (p0)</dt><dd>{target.p0 === null ? '—' : pct(target.p0)}</dd>
+						<dt>Tahmin puanı</dt>
 						<dd>
-							{#if s && s.bet_pnl === null}Bahis sayılmadı
-							{:else if s}{signed(s.bet_pnl!)} birim{missedOfficial ? ' (kaçırma cezası)' : ''}
+							{#if s && s.bet_pnl === null}Puan verilmedi
+							{:else if s}{signed(s.bet_pnl!)}{missedOfficial ? ' (kaçırma cezası)' : ''}
 							{:else}Sonuç bekleniyor{/if}
 						</dd>
 					</dl>

@@ -46,7 +46,7 @@ docker run --rm -v "$PWD:/repo:ro" xborsa demo-tamper
 - Rekor'un arama dizini tamlığın kriptografik kanıtı değildir.
 - 52 hafta küçük etkileri büyük olasılıkla yakalayamaz. Anlamlı sonuç çıkmaması etkinin olmadığını göstermez.
 - Yıl bitmeden p-değeri gösterilmez.
-- Yatırım tavsiyesi değildir; bahisler sanaldır.
+- Yatırım tavsiyesi değildir; puanlar yalnız tahminin isabetini ölçer.
 
 ## Olası sorular
 
@@ -62,7 +62,7 @@ docker run --rm -v "$PWD:/repo:ro" xborsa demo-tamper
 
 1. Seriyi ve aracı **ilk işlemden önce** bir metin dosyasına yazın ve özetini deftere kaydedin (`docs/vps-kurulum.md`, "Elle kayıt").
 2. O serideki bütün işlemleri, zararları ve masrafları gösterin; seçme yapmayın.
-3. Gerçek getiri, endeks yönü ve sanal bahsi ayrı söyleyin; toplamayın.
+3. Gerçek getiri, endeks yönü ve tahmin puanını ayrı söyleyin; toplamayın.
 4. Dekontlardaki hesap ve kimlik bilgilerini göstermeyin. Dekont özel kalır, yalnız özeti defterdedir.
 
 ## İnternet yoksa

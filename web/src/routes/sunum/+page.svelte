@@ -168,7 +168,7 @@
 					<p class="big">{signedPct(s.end.close / s.base.close - 1, 2)}</p>
 					<p>{price(s.base.close)} → {price(s.end.close)}</p>
 					<p><Status value={outcome(target, f)} /></p>
-					<p>Sanal bahis: {signed(s.bet_pnl ?? 0)} birim</p>
+					<p>Tahmin puanı: {signed(s.bet_pnl ?? 0)}</p>
 				{:else}
 					<p><Status value={outcome(target, f)} label={s ? SETTLEMENTS[s.status] : 'Sonuç bekleniyor'} /></p>
 					{#if !s}<p>Sonuç 7 Ocak 2027 12:00 TSİ’den sonra yazılır.</p>{/if}

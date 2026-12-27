@@ -69,7 +69,7 @@ docker run --rm -v "${PWD}/depo:/repo:ro" xborsa verify --online --source
 
 - `KAYIT: GEÇTİ`, `HESAP: GEÇTİ`, `KAYNAK: GEÇTİ`. "Ham emtia fiyatı, X ve AI yanıtları: DENETLENMEDİ" notu normaldir; bu dosyalar herkese açık değildir.
 - `ANAHTAR` satırı veya satırları. Size e-postayla gelen parmak iziyle **bütün karakterleri** karşılaştırın. İlk anahtarı ayrıca GitHub sayfasındaki README'de gösterin. İmza işi sunucuya devredildikten sonra iki anahtar görünür; ikisi de size bildirilmiş olmalıdır.
-- Son satırdaki sayılar: planlanan, yayımlanan, kanıtsız, kaçırılan, geçersiz, bekleyen, yön doğru, yön yanlış, düzeltilen, bahis.
+- Son satırdaki sayılar: planlanan, yayımlanan, kanıtsız, kaçırılan, geçersiz, bekleyen, yön doğru, yön yanlış, düzeltilen, net puan (çıktıda `BAHİS NET`).
 
 Fazladan veya farklı bir anahtar varsa denetim sizin için geçmemiştir. Bunu kayıtta söyleyin.
 

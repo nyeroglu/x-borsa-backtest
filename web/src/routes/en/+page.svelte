@@ -87,7 +87,7 @@
 		append-only transparency log. Wrong and missed forecasts remain permanently in the ledger.
 	</p>
 	<p class="note">
-		<strong>Not investment advice.</strong> All bets are virtual. The full live dashboard is in Turkish
+		<strong>Not investment advice.</strong> Points only measure forecast accuracy; no money is involved. The full live dashboard is in Turkish
 		(<a href={resolve('/')} hreflang="tr">Türkçe özet</a>).
 	</p>
 

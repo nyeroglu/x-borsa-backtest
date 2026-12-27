@@ -39,7 +39,7 @@
 			<ul>
 				<li><strong>Yatırım tavsiyesi değildir.</strong> Buradaki bilgi, tahmin ve yorumlar yatırım danışmanlığı kapsamında değildir; alım, satım veya elde tutma önerisi sayılmaz.</li>
 				<li>Yatırım danışmanlığı, yetkili kuruluşlarca kişinin risk ve getiri tercihlerine göre sunulur. Buradaki içerik mali durumunuza uygun olmayabilir. Yalnız bu içeriğe dayanarak yatırım kararı vermeyin.</li>
-				<li>Bahisler sanaldır. Geçmiş veya geriye dönük sonuçlar gelecekteki sonuçların göstergesi değildir. Yatırım, paranızın tamamını kaybetmenize yol açabilir.</li>
+				<li>Puanlar yalnız tahminin isabetini ölçer; para yatırılmaz, ödül verilmez. Geçmiş veya geriye dönük sonuçlar gelecekteki sonuçların göstergesi değildir. Yatırım, paranızın tamamını kaybetmenize yol açabilir.</li>
 				<li>Tahminlerin bir bölümünü yapay zekâ modelleri üretir. Tahminler ve veriler hatalı, eksik veya gecikmiş olabilir; doğruluk garantisi verilmez.</li>
 				<li>Site sahibi, burada adı geçen varlıklarda kendi hesabına işlem yapabilir.</li>
 				<li>Site; adı geçen borsalar, şirketler, kişiler, X veya yapay zekâ sağlayıcılarıyla bağlantılı değildir ve onlarca onaylanmamıştır.</li>
@@ -52,7 +52,7 @@
 			<ul>
 				<li><strong>This is not investment advice.</strong> The information, forecasts and comments here are not investment advisory services or a recommendation to buy, sell or hold any asset.</li>
 				<li>Investment advice is provided by authorised firms, based on a person’s risk and return preferences. This content may not suit your financial situation. Do not make investment decisions based on it alone.</li>
-				<li>All bets are virtual. Past or backtested results do not indicate future results. Investing can cause you to lose all of your money.</li>
+				<li>Points only measure forecast accuracy; no money is involved and no prizes are awarded. Past or backtested results do not indicate future results. Investing can cause you to lose all of your money.</li>
 				<li>Some forecasts are produced by artificial intelligence models. Forecasts and data may be wrong, incomplete or delayed; their accuracy is not guaranteed.</li>
 				<li>The site owner may trade the assets mentioned here for their own account.</li>
 				<li>This site is not affiliated with or endorsed by the exchanges, companies or people mentioned, X, or the providers of the AI models.</li>

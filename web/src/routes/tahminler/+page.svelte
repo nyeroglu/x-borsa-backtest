@@ -132,7 +132,7 @@
 					<th scope="col">Olasılık</th>
 					<th scope="col" class="wide">Gerçekleşen</th>
 					<th scope="col">Durum</th>
-					<th scope="col" class="n wide">Bahis</th>
+					<th scope="col" class="n wide">Puan</th>
 				</tr>
 			</thead>
 			{#each found.slice(0, shown) as target (target.id)}

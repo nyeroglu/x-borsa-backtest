@@ -27,7 +27,7 @@
 		['YÖN DOĞRU', num(counts.right), 'right'],
 		['YÖN YANLIŞ', num(counts.wrong), 'wrong'],
 		['DÜZELTİLEN', num(counts.corrected)],
-		['BAHİS NET', signed(counts.bet_net)]
+		['NET PUAN', signed(counts.bet_net)]
 	]);
 </script>
 

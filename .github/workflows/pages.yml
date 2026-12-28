@@ -27,10 +27,18 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --release --locked -p xborsa-cli
       # `export --online`, `verify --online` denetiminin aynısını yapar; hata varsa dosya yazmaz.
+      # Denetim sürerken yeni olay gelirse Rekor'da olup eldeki kopyada olmayan kayıt görülür.
+      # Bu yüzden hatada defterin son hâli alınıp yeniden denetlenir; kalıcı hata yine durdurur.
       - name: Doğrula ve site verisini yaz
         run: |
-          code=0
-          target/release/xborsa export --online || code=$?
+          for try in 1 2 3; do
+            code=0
+            cargo run --release --locked --quiet -p xborsa-cli -- export --online || code=$?
+            if [ "$code" != 1 ] || [ "$try" = 3 ]; then break; fi
+            sleep 60
+            git fetch --quiet --depth=1 origin main
+            git reset --quiet --hard FETCH_HEAD
+          done
           case $code in
             0) ;;
             2) echo "::warning::Denetim tamamlanamadı (çıkış 2). Site bu uyarıyla yayımlanıyor." ;;

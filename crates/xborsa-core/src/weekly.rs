@@ -871,7 +871,7 @@ pub fn forecast(ledger: &Ledger, src: &Sources, now: Timestamp) -> Result<Vec<St
             }
         }
     }
-    snapshots(root, &slots, &table, now, &mut problems)?;
+    snapshots(root, &slots, &table, now)?;
     Ok(problems)
 }
 
@@ -1053,13 +1053,8 @@ fn snapshot(root: &Path, c: &Contract, session: Date) -> Result<Option<Snapshot>
     Ok(Some(snap))
 }
 
-fn snapshots(
-    root: &Path,
-    slots: &[Slot],
-    table: &[Contract],
-    now: Timestamp,
-    problems: &mut Vec<String>,
-) -> Result<()> {
+/// CNBC yalnız denetimdir: alınamazsa sonuç `single_source` olur, iş başarısız sayılmaz.
+fn snapshots(root: &Path, slots: &[Slot], table: &[Contract], now: Timestamp) -> Result<()> {
     for slot in slots.iter().filter(|s| !is_index(&s.asset)) {
         let base = base_of(root, &slot.asset, slot.base_session)?;
         if !prices::finalized(base, &slot.asset, now)? {
@@ -1076,7 +1071,7 @@ fn snapshots(
             .into_iter()
             .find(|c| name.as_ref().is_none_or(|n| *n == c.contract));
         if let Some(Err(e)) = chosen.map(|c| snapshot(root, c, base)) {
-            problems.push(format!("{}: {e:#}", slot.id()));
+            eprintln!("UYARI {} cnbc: {e:#}", slot.id());
         }
     }
     Ok(())
